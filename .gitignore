@@ -1,0 +1,24 @@
+# Local secrets and developer settings
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+*.p12
+*.pfx
+.npmrc
+.netrc
+.git-credentials
+secrets/
+credentials*.json
+.vscode/
+.idea/
+
+# Local build state and project drafts
+.wrangler/
+node_modules/
+dist/
+*.log
+drafts/
+草稿/
