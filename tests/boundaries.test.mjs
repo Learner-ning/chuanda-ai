@@ -77,4 +77,7 @@ test('Magpie polls an existing job and returns image bytes with the same negotia
   assert.deepEqual(calls.slice(2).map(c => c.params.name), ['generate_image', 'generation_result']);
   assert.equal(calls[2].params.arguments.reference_images.length, 2); assert.equal(calls[3].params.arguments.id, 'pending-one');
   assert.throws(() => imageProvider({ ...config, MAGPIE_BASE_URL: 'http://image.example.test' }), { status: 503 });
+  // Production stays usable without a generation gateway: the studio must
+  // show this clear message instead of leaking an internal error.
+  assert.throws(() => imageProvider({}), { status: 503, message: /尚未配置/ });
 });
