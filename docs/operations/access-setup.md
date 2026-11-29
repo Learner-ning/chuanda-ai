@@ -15,7 +15,18 @@ Cloudflare Access 会挡在 `/studio` 和 `/api/admin` 前面：未登录的访�
 5. Session duration 保持默认 24 小时即可。「Public hostname」不要选 `*.workers.dev`，只用自定义域名。
 6. 建一条 **Allow** 策略，Selector 选 **Emails**，值填你接收验证码的邮箱（也就是 Cloudflare 账号邮箱 `1011277958@qq.com` 即可）。如希望用 Google、GitHub 等账号登录，在 Settings → Authentication 里添加对应 Identity Provider。
 7. 保存后回到应用列表，点进 `vitrine-studio`，在 **Overview** 页能看到 **Application Audience (AUD) Tag**，复制那串十六进制值。
-8. 把下面两项发给我：团队域名（如 `learner`）和 AUD Tag。登录邮箱也确认一下，如果你用的不是账号邮箱，一并告诉我。
+8. 把下面三项发给我：团队域名（如 `learner`）、AUD Tag、登录用的邮箱。
+
+## 我更省事的做法：给我一张 Access 令牌
+
+如果你愿意，可以直接给我一个 **Account 级 Access 管理**的 API Token，我用官方 API 一次性建好应用和策略，省去手动点击：
+
+1. 打开 [API Tokens](https://dash.cloudflare.com/profile/api-tokens)，点 **Create Custom Token**。
+2. 权限选 **Account → Access: Apps and Policies → Edit**（若只想让我先看现状，选 Read）。
+3. Account Resources 选择 `1011277958@qq.com's Account`。
+4. 生成后把令牌发我，我只在本次会话使用，不写入仓库或日志。
+
+拿到令牌后我会创建应用、配置策略、取回 AUD，再部署 Worker 并用浏览器验证。用完后你可以在同一页面吊销这个令牌。
 
 ## 我拿到后做什么
 
@@ -26,3 +37,5 @@ Cloudflare Access 会挡在 `/studio` 和 `/api/admin` 前面：未登录的访�
 ## 说明
 
 Access 是 Cloudflare Zero Trust 的免费层功能，个人使用不需要开通付费计划。应用建好后若发现路径写错，可以在应用里编辑，不影响已上线的 Worker。
+
+本次核查记录：2026 年 11 月 29 日，`/studio` 仍返回 `200` 且未被 Access 拦截，说明应用尚未生效。Cloudflare 的 API 通道可用（Wrangler 授权正常），但控制台网页经当前代理返回 `403`，所以网页端操作需要你在本机浏览器完成。
