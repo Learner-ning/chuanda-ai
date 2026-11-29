@@ -10,7 +10,12 @@
 
 ### 当前进度（2026 年 11 月 29 日）
 
-已完成：账号 OAuth 授权；D1 `chuanda-wardrobe`（`5c4bc081-c339-4ce8-abeb-32570db3a238`）已建并应用三项迁移；R2 `chuanda-private-images`、`chuanda-published-images` 已建，保持无自定义域名与公共开发地址；队列 `chuanda-generation` 已建并绑定生产者与消费者；Worker `chuanda-ai` 已绑定自定义域名 `chuanda.dpdns.org` 并部署版本 `ffa50885`；`main` 分支已同步。账号中原有 R2 桶 `chuanda` 未改动。
+已完成：账号 OAuth 授权；D1 `chuanda-wardrobe`（`5c4bc081-c339-4ce8-abeb-32570db3a238`）已建并应用三项迁移；R2 `chuanda-private-images`、`chuanda-published-images` 已建，保持无自定义域名与公共开发地址；队列 `chuanda-generation` 已建并绑定生产者与消费者；Worker `chuanda-ai` 已绑定自定义域名 `chuanda.dpdns.org`；`main` 分支已同步。账号中原有 R2 桶 `chuanda` 未改动。
+
+管理员登录已启用：Zero Trust 团队域名 `late-sound-24e4.cloudflareaccess.com`，Access 应用 `vitrine-studio`（`c701622f-0a1f-4183-b3ef-8c3758c4b356`）覆盖 `chuanda.dpdns.org/studio` 与 `/api/admin`，允许策略只放行 `1011277958@qq.com`，会话 24 小时。AUD 与团队域名写入 [生产配置](../../wrangler.jsonc) 的 `vars`，部署版本 `d03e5145`。
+
+验证结果：未登录访问 `/studio` 与 `/api/admin/library` 均 302 跳转到 Access 登录页（`kid` 与应用 AUD 一致），浏览器打开显示「Log in to vitrine-studio」并可选择 Cloudflare 身份登录；访客首页与 `/api/showcase` 保持 `200`。Worker 侧用生产 AUD 实测：正确签名放行，其他邮箱、缺 email、错误 audience、错误 issuer、过期令牌、外部私钥签名全部拒绝。
+
 
 1. 创建 D1 数据库 `chuanda-wardrobe`，将 Cloudflare 返回的 `database_id` 填入 `wrangler.jsonc` 的 `DB` 条目。若有同名资源，先核实归属。创建 `chuanda-private-images`、`chuanda-published-images` 两个 R2 桶，关闭桶公共访问。创建队列 `chuanda-generation`。资源名与绑定见仓库根配置。
 2. 在准备上线的版本执行 `npx --yes wrangler@4.169.0 d1 migrations apply DB --remote`，核对数据库名及迁移状态。保留原有 Worker 域名设置。
