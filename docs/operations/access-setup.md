@@ -38,4 +38,25 @@ Cloudflare Access 会挡在 `/studio` 和 `/api/admin` 前面：未登录的访�
 
 Access 是 Cloudflare Zero Trust 的免费层功能，个人使用不需要开通付费计划。应用建好后若发现路径写错，可以在应用里编辑，不影响已上线的 Worker。
 
-本次核查记录：2026 年 11 月 29 日，`/studio` 仍返回 `200` 且未被 Access 拦截，说明应用尚未生效。Cloudflare 的 API 通道可用（Wrangler 授权正常），但控制台网页经当前代理返回 `403`，所以网页端操作需要你在本机浏览器完成。
+本次核查记录：2026 年 11 月 29 日，`/studio` 返回 `503`（未配置登录），页面外壳正常显示「工作室尚未开放」，私有接口不读取任何数据。Cloudflare 的 API 通道可用（Wrangler 授权正常），但控制台网页经当前代理返回 `403`，所以网页端操作需要你在本机浏览器完成。
+
+## 拿到令牌后的执行顺序
+
+令牌准备好后执行下面两步，脚本都在 `drafts/ops/`，不会写入仓库。
+
+```powershell
+$env:CF_API_TOKEN='粘贴令牌'
+node drafts/ops/access-apply.mjs --create     # 建应用、建 Allow 策略、输出 AUD
+```
+
+脚本会输出应用 ID、AUD 与受保护路径。确认 `self_hosted_domains` 同时包含 `/studio` 与 `/api/admin` 后再写入运行时变量：
+
+```powershell
+$env:ACCESS_ISSUER='https://<团队域名>.cloudflareaccess.com'
+$env:ACCESS_AUD='上一步输出的 AUD'
+node drafts/ops/access-secrets.mjs            # 写入三个 Worker Secrets
+```
+
+最后部署并验证：未登录访问 `/studio` 被 Access 重定向到登录页，登录后可读衣橱，`/api/admin` 同样受保护，访客首页保持公开。
+
+注意：本地 `wrangler dev` 读取自定义环境变量时曾出现不生效（`LOCAL_STUDIO=1` 未被 Worker 看到），线上 Secret 通过 `wrangler secret put` 写入不受影响。若本地需要开放工作室，先用默认 `.dev.vars` 配合 `wrangler.studio.jsonc` 启动。
