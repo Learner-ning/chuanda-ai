@@ -1,0 +1,32 @@
+# 部署与恢复
+
+## 环境
+
+浏览器请求进入同一 Worker。Worker 从 Access 获取管理员的稳定身份标识，以 D1 保存素材和作品信息，以两个独立的 R2 桶保存私有素材和发布副本。两个桶均保持私有。Worker 对每次图片访问检查当前发布状态。队列消息只传 `jobId`；定时任务每五分钟补送未投递任务、核对已存结果并回收失去引用的图片。
+
+## 首次云端配置
+
+在目标 Cloudflare 账户使用 Wrangler `4.169.0`。先通过 `npx --yes wrangler@4.169.0 whoami` 核对账户。个人数据使用独立的正式库和桶，预览或演练另建专用资源。
+
+1. 创建 D1 数据库 `chuanda-wardrobe`，将 Cloudflare 返回的 `database_id` 填入 `wrangler.jsonc` 的 `DB` 条目。若有同名资源，先核实归属。创建 `chuanda-private-images`、`chuanda-published-images` 两个 R2 桶，关闭桶公共访问。创建队列 `chuanda-generation`。资源名与绑定见仓库根配置。
+2. 在准备上线的版本执行 `npx --yes wrangler@4.169.0 d1 migrations apply DB --remote`，核对数据库名及迁移状态。保留原有 Worker 域名设置。
+3. 在 Cloudflare Access 用一个 self-hosted 应用同时保护同一主机的 `/studio` 与 `/api/admin`，含子路径，Allow 策略只允许管理员邮箱。记录同一个应用的 AUD。在 Worker 配置中设 `ACCESS_ISSUER=https://<团队>.cloudflareaccess.com`、`ACCESS_AUD`、`ADMIN_EMAIL`。如使用 Dashboard 配置这三个值，可使用 Worker Secrets，避免随下次 Wrangler 部署丢失。生产禁用 `LOCAL_STUDIO`。
+4. 准备 Worker 可访问的 HTTPS Magpie 网关，检查其图像 MCP 端点和所选模型。生成一个仅可使用所需图像工具的网关键，允许 `generate_image` 和 `generation_result`。使用 `wrangler secret put MAGPIE_API_KEY` 存入运行时 Secret。配置 `MAGPIE_BASE_URL` 和 `MAGPIE_MODEL` 为运行时变量或 Secrets。首先用自有或合成素材验证连通性和授权范围，再处理肖像。终端和构建日志只输出状态及版本。
+5. 在 GitHub Workers Builds 选择正确仓库和生产分支 `main`，根目录用仓库根。Wrangler 的 build 配置执行 `npm run build`，Builds 中额外的 build command 可留空。部署命令建议固定为 `npx --yes wrangler@4.169.0 deploy`。生产发布前执行 `npm ci`、`npm test`、`npm run check:deploy`。
+6. 上线后核对构建记录中的提交和活动版本。访客浏览首页、`/health` 和公开列表，未授权用户访问管理端应被 Access 拦截。用管理员上传测试图片，生成一次并发布，再撤回，验证原公开图片地址返回 404。
+
+参考 [Access JWT 验证](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)、[Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/)、[D1 迁移](https://developers.cloudflare.com/d1/reference/migrations/)、[R2 绑定](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/) 与 [Magpie 配置参考](https://github.com/yetone/magpie/blob/main/docs/reference.md)。
+
+## 费用、隐私与运行观察
+
+首版默认每位管理员每 UTC 日 20 次、每分钟 5 次、同时排队或执行 3 次，可通过 `DAILY_JOB_LIMIT`、`MINUTE_JOB_LIMIT`、`ACTIVE_JOB_LIMIT` 调整。建议试运行初期下调日额度。生成图像前只会向配置的模型网关传递所选素材与场景、姿势。已开始的上游请求即使取消，也可能产生费用。网关超时后任务终止；人工核对 Magpie 记录后再决定是否重新生成。
+
+监测 D1 中按 `status`、`model` 聚合的任务数，使用 `finished_at - started_at` 观察耗时；结合 Magpie 的模型用量或供应商账单核算成本。设置 Cloudflare 的用量通知，跟踪 Queue backlog、Worker CPU 时间和错误率。真实图片解码与重编码耗用 CPU，上线前按实际图片尺寸压测并核对所选 Workers 计划的限额。公开作品可被访客下载，撤回会关闭站点后续访问。
+
+## 备份与恢复演练
+
+2026 年 11 月 29 日已在本机完成一次恢复演练。停止写入后，将含 D1 和 R2 的验收数据复制到独立目录，从该副本启动 Worker。两类素材和私有作品均可读取，恢复作品的 90,834 字节与原件逐字节相同。在副本上重新发布后能读取公开副本，撤回后原地址返回 404。
+
+- **本机**：停止开发服务，将项目下整个 `.local/state/` 复制到受控备份位置，保存 D1 与两个 R2 桶的同一份快照。恢复时选择新的空目录承载副本，在该副本上用 `wrangler dev --local --persist-to <副本目录>` 验证素材、作品和图片。库表、对象 key、图片须作为一个整体恢复。
+- **云端**：安排维护窗口，暂停生成、上传、发布和队列写入，等待运行任务结束。在一致的时间点执行 `wrangler d1 export DB --remote --output <受控备份路径>`，同时用具有只读权限的 R2 S3 工具备份两个桶，保留完整对象键与校验信息。备份含私人数据，应加密并限权。保存 D1 Time Travel 时间点以备快速恢复。
+- **恢复**：在隔离的新 D1 与两个新私有桶中恢复。导入 D1 导出文件时选择已核对的演练数据库，从备份按原键写回对象；绑定演练 Worker。抽检衣物、私有作品和公开副本，验证撤回后旧链接失效。待检查通过，再由管理员确认切换资源。防止两个环境同时消费生产队列或重复调用模型。

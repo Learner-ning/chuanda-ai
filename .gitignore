@@ -17,6 +17,7 @@ credentials*.json
 
 # Local build state and project drafts
 .wrangler/
+.local/
 node_modules/
 dist/
 *.log
