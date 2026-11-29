@@ -41,6 +41,24 @@ test('Worker checks identity before serving studio, APIs and private images', as
   const rejected = await worker.fetch(request, { LOCAL_STUDIO: '1' });
   assert.equal(rejected.status, 403);
 });
+test('Studio without Access configuration stays closed and never reads private data', async () => {
+  let touched = false;
+  const env = { get DB() { touched = true; throw Error('private data accessed'); }, get PRIVATE_IMAGES() { touched = true; throw Error('private data accessed'); } };
+  for (const path of ['/api/admin/library', '/api/admin/jobs', '/api/admin/outfits']) {
+    const response = await worker.fetch(new Request(`https://example.test${path}`), env);
+    assert.equal(response.status, 503); assert.match(response.headers.get('Cache-Control'), /no-store/);
+  }
+  assert.equal(touched, false);
+  assert.equal((await worker.fetch(new Request('https://example.test/health'), env)).status, 200);
+});
+test('A studio navigation without access gets the shell, never private data', async () => {
+  const env = { ASSETS: { fetch: async () => new Response('<div id="root"></div>', { headers: { 'Content-Type': 'text/html' } }) } };
+  const page = await worker.fetch(new Request('https://example.test/studio', { headers: { 'Sec-Fetch-Mode': 'navigate' } }), env);
+  assert.equal(page.status, 200); assert.match(page.headers.get('Content-Security-Policy'), /frame-ancestors 'none'/);
+  assert.match(page.headers.get('Cache-Control'), /no-store/);
+  const api = await worker.fetch(new Request('https://example.test/api/admin/library', { headers: { 'Sec-Fetch-Mode': 'navigate' } }), env);
+  assert.equal(api.status, 503);
+});
 
 const config = { MAGPIE_BASE_URL: 'https://image.example.test', MAGPIE_MODEL: 'test/model', MAGPIE_API_KEY: 'test-key' };
 test('Magpie polls an existing job and returns image bytes with the same negotiated session', async () => {

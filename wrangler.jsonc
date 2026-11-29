@@ -33,5 +33,14 @@
       "migrations_dir": "migrations"
     }
   ],
-  "workers_dev": true
+  "workers_dev": true,
+  "r2_buckets": [
+    { "binding": "PRIVATE_IMAGES", "bucket_name": "chuanda-private-images" },
+    { "binding": "PUBLIC_IMAGES", "bucket_name": "chuanda-published-images" }
+  ],
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "chuanda-generation" }],
+    "consumers": [{ "queue": "chuanda-generation", "max_batch_size": 1, "max_batch_timeout": 1, "max_retries": 3 }]
+  },
+  "triggers": { "crons": ["*/5 * * * *"] }
 }
