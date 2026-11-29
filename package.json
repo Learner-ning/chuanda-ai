@@ -6,8 +6,8 @@
   "engines": { "node": ">=22.13.0" },
   "scripts": {
     "build": "tsc --noEmit && vite build web --outDir ../dist",
-    "local:migrate": "npx --yes wrangler@4.169.0 d1 migrations apply DB --local --persist-to .local/state",
-    "dev": "npm run local:migrate && npx --yes wrangler@4.169.0 dev --local --ip 127.0.0.1 --persist-to .local/state --var LOCAL_STUDIO:1",
+    "local:migrate": "npx --yes wrangler@4.169.0 d1 migrations apply DB --config wrangler.studio.jsonc --local --persist-to .local/state",
+    "dev": "npm run local:migrate && npx --yes wrangler@4.169.0 dev --config wrangler.studio.jsonc --local --ip 127.0.0.1 --persist-to .local/state --var LOCAL_STUDIO:1",
     "test": "node --test tests/*.test.mjs",
     "check:deploy": "npx --yes wrangler@4.169.0 deploy --dry-run --outdir drafts/worker-bundle"
   },

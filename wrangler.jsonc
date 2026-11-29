@@ -1,23 +1,37 @@
 {
   "name": "chuanda-ai",
   "main": "worker.mjs",
+  "routes": [
+    {
+      "pattern": "chuanda.dpdns.org",
+      "custom_domain": true
+    }
+  ],
   "compatibility_date": "2026-01-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "build": { "command": "npm run build", "watch_dir": ["web", "server", "worker.mjs"] },
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "build": {
+    "command": "npm run build",
+    "watch_dir": [
+      "web",
+      "server",
+      "worker.mjs"
+    ]
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     "run_worker_first": true
   },
-  "d1_databases": [{ "binding": "DB", "database_name": "chuanda-wardrobe", "migrations_dir": "migrations" }],
-  "r2_buckets": [
-    { "binding": "PRIVATE_IMAGES", "bucket_name": "chuanda-private-images" },
-    { "binding": "PUBLIC_IMAGES", "bucket_name": "chuanda-published-images" }
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "chuanda-wardrobe",
+      "database_id": "5c4bc081-c339-4ce8-abeb-32570db3a238",
+      "migrations_dir": "migrations"
+    }
   ],
-  "queues": {
-    "producers": [{ "binding": "JOBS", "queue": "chuanda-generation" }],
-    "consumers": [{ "queue": "chuanda-generation", "max_batch_size": 1, "max_batch_timeout": 1, "max_retries": 3 }]
-  },
-  "triggers": { "crons": ["*/5 * * * *"] }
+  "workers_dev": true
 }
