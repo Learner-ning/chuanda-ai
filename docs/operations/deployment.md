@@ -8,6 +8,10 @@
 
 在目标 Cloudflare 账户使用 Wrangler `4.169.0`。先通过 `npx --yes wrangler@4.169.0 whoami` 核对账户。个人数据使用独立的正式库和桶，预览或演练另建专用资源。
 
+### 当前进度（2026 年 11 月 29 日）
+
+已完成：账号 OAuth 授权；D1 `chuanda-wardrobe`（`5c4bc081-c339-4ce8-abeb-32570db3a238`）已建并应用三项迁移；R2 `chuanda-private-images`、`chuanda-published-images` 已建，保持无自定义域名与公共开发地址；队列 `chuanda-generation` 已建并绑定生产者与消费者；Worker `chuanda-ai` 已绑定自定义域名 `chuanda.dpdns.org` 并部署版本 `ffa50885`；`main` 分支已同步。账号中原有 R2 桶 `chuanda` 未改动。
+
 1. 创建 D1 数据库 `chuanda-wardrobe`，将 Cloudflare 返回的 `database_id` 填入 `wrangler.jsonc` 的 `DB` 条目。若有同名资源，先核实归属。创建 `chuanda-private-images`、`chuanda-published-images` 两个 R2 桶，关闭桶公共访问。创建队列 `chuanda-generation`。资源名与绑定见仓库根配置。
 2. 在准备上线的版本执行 `npx --yes wrangler@4.169.0 d1 migrations apply DB --remote`，核对数据库名及迁移状态。保留原有 Worker 域名设置。
 3. 在 Cloudflare Access 用一个 self-hosted 应用同时保护同一主机的 `/studio` 与 `/api/admin`，含子路径，Allow 策略只允许管理员邮箱。记录同一个应用的 AUD。在 Worker 配置中设 `ACCESS_ISSUER=https://<团队>.cloudflareaccess.com`、`ACCESS_AUD`、`ADMIN_EMAIL`。如使用 Dashboard 配置这三个值，可使用 Worker Secrets，避免随下次 Wrangler 部署丢失。生产禁用 `LOCAL_STUDIO`。

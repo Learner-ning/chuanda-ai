@@ -4,9 +4,9 @@
 
 ## 公网入口
 
-访客首页已上线至 [chuanda.dpdns.org](https://chuanda.dpdns.org/)。生产 D1 已完成迁移；公开列表随管理员发布作品更新。当前生产配置仅启用访客功能。工作室在本机可用，云端启用还需 R2、管理员 Access 和可从 Worker 访问的 HTTPS 图像网关。
+访客首页已上线至 [chuanda.dpdns.org](https://chuanda.dpdns.org/)。生产 D1、私有图片桶和生成队列均已配置；[生产配置](./wrangler.jsonc)与本地配置保持同一套模型。公开列表随管理员发布作品更新。云端工作室仍等待管理员 Access 登录与图像网关配置，页面会明确显示「工作室尚未开放」，并拒绝任何私有数据请求。
 
-[生产配置](./wrangler.jsonc)用于默认 Workers Builds。[完整工作室配置](./wrangler.studio.jsonc)用于本地开发；云端条件齐备后，将其中 R2、队列和定时任务绑定合入生产配置，再启用云端工作室。
+[完整工作室配置](./wrangler.studio.jsonc)供本地开发使用；两者共用同一份 Worker 代码，生产版本在本地配置基础上补充了生产 D1 标识和自定义域名。
 
 ## 在本机打开
 
