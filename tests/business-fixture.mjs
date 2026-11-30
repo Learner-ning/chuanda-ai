@@ -74,9 +74,10 @@ export function fixture(t) {
   t.after(() => env.DB.raw.close());
   const api = (request, owner = 'alice') => handleBusiness(request, env, owner);
   const read = async (path, owner) => (await api(req(path), owner)).json();
-  async function upload(kind, owner = 'alice') {
+  async function upload(kind, owner = 'alice', source) {
     const form = new FormData();
     form.set('kind', kind); form.set('name', kind); form.set('image', sample, 'sample.jpg');
+    if (source !== undefined) form.set('source', source);
     form.set('category', '春'); form.set('color', '绿色'); form.set('season', '春季'); form.set('tags', '日常,春季');
     const response = await api(req(admin + 'library', 'POST', form), owner);
     assert.equal(response.status, 201);

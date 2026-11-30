@@ -25,10 +25,10 @@ export function Brand() {
   return <a className="brand" href="/" aria-label="橱窗吧首页"><span className="brand-symbol" aria-hidden="true"><span/></span><span className="brand-word">橱窗吧<span className="brand-en" lang="en">VITRINE</span></span></a>;
 }
 export function Header({ studio }: { studio: boolean }) {
-  return <header className="site-header"><div className="container header-row"><Brand/><nav aria-label="主导航"><a className={`public-nav ${!studio ? 'active' : ''}`} aria-current={!studio ? 'page' : undefined} href="/">作品橱窗</a><a className={`studio-nav ${studio ? 'active' : ''}`} aria-current={studio ? 'page' : undefined} href="/studio"><Icon name="studio" size={15}/> 工作室</a></nav></div></header>;
+  return <header className="site-header"><div className="container header-row"><Brand/>{studio ? <span className="private-label"><Icon name="lock" size={14}/>个人空间</span> : <a className="text-link" href="/">回到我的衣橱</a>}</div></header>;
 }
 export function Footer() {
-  return <footer className="site-footer"><div className="container footer-row"><span>橱窗吧 <i lang="en">Vitrine</i></span><a href="#top">回到顶部 ↑</a></div></footer>;
+  return <footer className="site-footer"><div className="container footer-row"><span>橱窗吧 <i lang="en">Vitrine</i></span><button className="text-button" onClick={() => window.scrollTo({ top: 0 })}>回到顶部 ↑</button></div></footer>;
 }
 export function Dialog({ title, onClose, busy = false, wide = false, onKeyDown, children }: { title: string; onClose: () => void; busy?: boolean; wide?: boolean; onKeyDown?: React.KeyboardEventHandler<HTMLDialogElement>; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);

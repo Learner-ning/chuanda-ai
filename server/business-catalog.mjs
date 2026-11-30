@@ -3,11 +3,18 @@ import {
   missing, now, query, rows, storeImage, tags, text, uploadForm, uuid, wrongMethod,
 } from './business-core.mjs';
 
-const libraryFields = ['name', 'kind', 'category', 'color', 'season', 'tags'];
+const libraryFields = ['name', 'kind', 'category', 'color', 'season', 'tags', 'source'];
+const combinationUsingAsset = `SELECT 1 FROM personal_combinations
+  WHERE owner=? AND ? IN (avatar_id, top_id, bottom_id, dress_id)`;
 
 function libraryValue(key, value) {
   if (key === 'kind') {
     if (!['avatar', 'garment'].includes(value)) throw fail(400, '素材类型无效');
+    return value;
+  }
+  if (key === 'source') {
+    if (value === undefined) return 'owned';
+    if (!['owned', 'considering'].includes(value)) throw fail(400, '衣物归属无效');
     return value;
   }
   if (key === 'tags') {
@@ -19,7 +26,7 @@ function libraryValue(key, value) {
 
 function libraryDto(item) {
   return {
-    id: item.id, name: item.name, kind: item.kind, category: item.category, color: item.color,
+    id: item.id, name: item.name, kind: item.kind, source: item.source, category: item.category, color: item.color,
     season: item.season, tags: JSON.parse(item.tags), createdAt: new Date(item.created_at).toISOString(),
     imageUrl: `/api/admin/library/${item.id}/image`,
   };
@@ -33,12 +40,12 @@ async function upload(request, env, owner, normalizeImage) {
   const file = form.get('image');
   if (!(file instanceof Blob) || !file.size) throw fail(400, '请选择图片');
   if (file.size > 2 * MiB) throw fail(413, '上传图片不能超过 2 MiB');
-  const values = libraryFields.map(key => libraryValue(key, form.get(key) ?? (key === 'tags' ? [] : '')));
+  const values = libraryFields.map(key => libraryValue(key, form.get(key) ?? (key === 'tags' ? [] : undefined)));
   const blob = await normalizeImage(file);
   const id = uuid(), key = imageKey('library');
   await query(env.DB, `INSERT INTO library
-    (id, owner, name, kind, category, color, season, tags, image_key, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, owner, ...values, key, now()).run();
+    (id, owner, name, kind, category, color, season, tags, source, image_key, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, owner, ...values, key, now()).run();
   try {
     await storeImage(env.PRIVATE_IMAGES, key, blob);
     const ready = await query(env.DB, `UPDATE library SET ready=1 WHERE id=? AND owner=? AND ready=0 RETURNING *`, id, owner).first();
@@ -67,9 +74,12 @@ export async function library(request, env, owner, id, isImage, normalizeImage) 
   }
   if (request.method === 'DELETE') {
     const removed = await query(env.DB, `DELETE FROM library WHERE id=? AND owner=? AND NOT EXISTS (
-      SELECT 1 FROM generation_jobs WHERE (avatar_id=? OR garment_id=?) AND status IN ('queued','running'))`,
-    id, owner, id, id).run();
-    if (!changes(removed)) throw fail(409, '素材正在被使用或已删除');
+      SELECT 1 FROM generation_jobs WHERE (avatar_id=? OR garment_id=?) AND status IN ('queued','running'))
+      AND NOT EXISTS (${combinationUsingAsset})`, id, owner, id, id, owner, id).run();
+    if (!changes(removed)) {
+      if (await query(env.DB, combinationUsingAsset, owner, id).first()) throw fail(409, '请先删除引用此素材的已保存搭配，再删除素材。');
+      throw fail(409, '素材正在被使用或已删除');
+    }
     await discard(env.PRIVATE_IMAGES, [item.image_key]);
     return empty();
   }
@@ -77,8 +87,12 @@ export async function library(request, env, owner, id, isImage, normalizeImage) 
   const body = await jsonBody(request);
   const keys = fields(body, libraryFields);
   const updated = await query(env.DB, `UPDATE library SET ${keys.map(k => `${k}=?`).join(', ')}
-    WHERE id=? AND owner=? AND ready=1 RETURNING *`, ...keys.map(k => libraryValue(k, body[k])), id, owner).first();
-  if (!updated) throw missing();
+    WHERE id=? AND owner=? AND ready=1 AND (kind=COALESCE(?,kind) OR NOT EXISTS (${combinationUsingAsset}))
+    RETURNING *`, ...keys.map(k => libraryValue(k, body[k])), id, owner, body.kind ?? null, owner, id).first();
+  if (!updated) {
+    if (await query(env.DB, combinationUsingAsset, owner, id).first()) throw fail(409, '请先删除引用此素材的已保存搭配，再修改素材类型。');
+    throw missing();
+  }
   return json(libraryDto(updated));
 }
 

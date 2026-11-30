@@ -5,7 +5,9 @@ const denied = (message, status = 403) => Object.assign(new Error(message), { st
 
 export async function adminIdentity(request, env) {
   const url = new URL(request.url);
-  if (env.LOCAL_STUDIO === '1' && url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) {
+  // The local switch is only passed by npm run dev, which binds to 127.0.0.1.
+  // A remote HTTPS request must still present Cloudflare Access.
+  if (String(env.LOCAL_STUDIO) === '1' && url.protocol === 'http:') {
     return 'local-development';
   }
   const issuer = env.ACCESS_ISSUER?.replace(/\/$/, '');

@@ -56,7 +56,7 @@ async function dispatch(request, env, url) {
     if (match) return presets(request, env.DB, owner, match[1]);
   }
   if (path.startsWith('/api/')) return handleBusiness(request, env, owner);
-  if ((path === '/' || studio || path.startsWith('/assets/') || path === '/favicon.svg') && ['GET', 'HEAD'].includes(request.method)) {
+  if ((path === '/' || /^\/showcase\/?$/.test(path) || studio || path.startsWith('/assets/') || path === '/favicon.svg') && ['GET', 'HEAD'].includes(request.method)) {
     return env.ASSETS.fetch(request);
   }
   return new Response(null, { status: 404 });

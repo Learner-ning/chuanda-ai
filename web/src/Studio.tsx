@@ -1,37 +1,83 @@
 import React, { useEffect, useState } from 'react';
 import { libraryUrl, useList, type LibraryItem } from './api';
-import { Empty, Failure, Icon, Loading, type IconName } from './ui';
+import { Empty, Failure, Icon, Loading } from './ui';
 import { Library } from './Library';
-import { Generate, Jobs } from './Generate';
+import { Fitting, SavedLooks, type Recipe } from './Fitting';
+import { Jobs } from './Generate';
 import { Outfits } from './Outfits';
 
-const panels = { library: ['素材衣橱','hanger'], create: ['穿搭创作','plus'], jobs: ['任务记录','clock'], outfits: ['作品管理','stack'] } as const;
-type Panel = keyof typeof panels;
+const tabs = [
+  { id: 'library', label: '衣橱', icon: 'hanger' },
+  { id: 'fitting', label: '试穿间', icon: 'studio' },
+  { id: 'looks', label: '我的搭配', icon: 'stack' },
+] as const;
+type Panel = typeof tabs[number]['id'] | 'outfits' | 'jobs';
 function readPanel(): Panel {
-  const hash = location.hash.slice(1);
-  return Object.hasOwn(panels,hash) ? hash as Panel : 'library';
+  switch (location.hash.slice(1)) {
+    case 'create': case 'fitting': return 'fitting';
+    case 'looks': return 'looks';
+    case 'outfits': return 'outfits';
+    case 'jobs': return 'jobs';
+    default: return 'library';
+  }
 }
+
 export default function Studio() {
-  const [denied,setDenied] = useState(false);
-  const [unconfigured,setUnconfigured] = useState(false);
-  const [panel,setPanel] = useState<Panel>(readPanel);
-  const [notice,setNotice] = useState('');
+  const [denied, setDenied] = useState(false);
+  const [panel, setPanel] = useState<Panel>(readPanel);
+  const [notice, setNotice] = useState('');
+  const [recipe, setRecipe] = useState<Recipe | null>(null);
   const library = useList<LibraryItem>(denied ? null : libraryUrl);
   useEffect(() => {
-    if (library.ready || !library.error) return;
-    setUnconfigured(/尚未配置/.test(library.error));
-  }, [library.ready, library.error]);
-  useEffect(() => {
-    const deny = () => {setDenied(true);setNotice('');};
-    const change = () => {setPanel(readPanel());setNotice('');};
-    window.addEventListener('studio-access-denied',deny);
-    window.addEventListener('hashchange',change);
-    return () => {window.removeEventListener('studio-access-denied',deny);window.removeEventListener('hashchange',change);};
+    const deny = () => { setDenied(true); setNotice(''); };
+    const navigate = () => { setPanel(readPanel()); setNotice(''); };
+    window.addEventListener('studio-access-denied', deny);
+    window.addEventListener('hashchange', navigate);
+    return () => {
+      window.removeEventListener('studio-access-denied', deny);
+      window.removeEventListener('hashchange', navigate);
+    };
   }, []);
-  function select(next:Panel, clear = true) {
-    history.pushState(null,'',`#${next}`);setPanel(next);if (clear) setNotice('');
+  useEffect(() => {
+    const title = { library: '我的衣橱', fitting: '试穿间', looks: '我的搭配', outfits: '过往作品', jobs: '生成记录' }[panel];
+    document.title = `${title} · 橱窗吧`;
+  }, [panel]);
+  function select(next: Panel, message = '') {
+    if (next !== panel) window.history.pushState(null, '', `#${next}`);
+    setPanel(next);
+    setNotice(message);
   }
-  return <main id="main" className="container studio"><div className="studio-intro"><div><div className="eyebrow"><span className="rule"/>VITRINE ATELIER</div><h1>造型工作室</h1><p>整理衣橱素材，创作并发布穿搭作品。</p></div><span className="studio-seal"><Icon name="lock" size={15}/> 私人工作区</span></div>
-    {denied ? <Empty icon="lock" title="需要管理员身份"><p>请使用获准的账号完成 Cloudflare Access 验证。</p><a href="/studio" className="button primary">重新验证 <Icon name="arrow"/></a></Empty> : unconfigured ? <Empty icon="lock" title="工作室尚未开放"><p>本页面的管理员登录尚未配置。作品橱窗仍可正常访问。</p><a href="/" className="button secondary">回到作品橱窗</a></Empty> : <>{!library.ready && library.loading && <Loading text="正在验证访问权限…"/>}<Failure error={library.error} retry={library.reload}/>{library.ready && <><nav className="panel-nav" aria-label="工作室功能">{(Object.entries(panels) as [Panel, readonly [string,IconName]][]).map(([key,[label,icon]]) => <a key={key} href={`#${key}`} aria-current={panel===key ? 'page' : undefined} onClick={e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();if(panel!==key) select(key);}}><Icon name={icon}/>{label}</a>)}</nav><div aria-live="polite">{notice && <div className="success-box"><Icon name="check"/><span>{notice}</span><button className="icon-button" aria-label="关闭提示" onClick={()=>setNotice('')}><Icon name="close" size={14}/></button></div>}</div><div className="studio-panel" key={panel}>{panel==='library' && <Library items={library.items} reload={library.reload} notify={setNotice}/>} {panel==='create' && <Generate items={library.items} toLibrary={()=>select('library')} toJobs={()=>select('jobs',false)} notify={setNotice}/>} {panel==='jobs' && <Jobs notify={setNotice}/>} {panel==='outfits' && <Outfits notify={setNotice}/>}</div></>}</>}
+  const unconfigured = !library.ready && /尚未配置/.test(library.error);
+  return <main id="main" className="container studio personal">
+    <div className="studio-intro"><div>
+      <h1>我的衣橱</h1><p>收好自己的衣服，也试试正在考虑入手的那一件。</p>
+    </div>{library.ready && <div className="wardrobe-tally" aria-label="衣橱数量">
+      <span><b>{library.items.filter(i => i.kind === 'garment' && i.source !== 'considering').length}</b> 已有单品</span>
+      <span><b>{library.items.filter(i => i.kind === 'garment' && i.source === 'considering').length}</b> 想买单品</span>
+      <span><b>{library.items.filter(i => i.kind === 'avatar').length}</b> 形象照</span>
+    </div>}</div>
+    {denied || unconfigured ? <Empty icon="lock" title={denied ? '验证后打开私人衣橱' : '这个地址还没有开放私人衣橱'}>
+      {denied ? <a href="/studio" className="button primary">验证身份</a> : <p>在自己的电脑上启动项目，就可以整理衣服。</p>}
+      <p><a href="/showcase" className="text-link">查看已公开的橱窗</a></p>
+    </Empty> : <>
+      {!library.ready && library.loading && <Loading text="正在打开衣橱…"/>}
+      <Failure error={library.error} retry={library.reload}/>
+      {library.ready && <>
+        <nav className="panel-nav" aria-label="个人衣橱">{tabs.map(tab => <a key={tab.id} href={`#${tab.id}`}
+          aria-current={panel === tab.id ? 'page' : undefined} onClick={event => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault(); select(tab.id);
+          }}><Icon name={tab.icon}/>{tab.label}</a>)}</nav>
+        <div aria-live="polite">{notice && <div className="success-box"><Icon name="check"/><span>{notice}</span><button className="icon-button" aria-label="关闭提示" onClick={() => setNotice('')}><Icon name="close" size={14}/></button></div>}</div>
+        <div className="studio-panel" key={panel}>
+          {panel === 'library' && <Library items={library.items} reload={library.reload} notify={setNotice}/>}
+          {panel === 'fitting' && <Fitting items={library.items} initial={recipe} toLibrary={() => select('library')} onSaved={() => { setRecipe(null); select('looks', '已存到我的搭配。'); }}/>}
+          {panel === 'looks' && <SavedLooks items={library.items} onReuse={item => { setRecipe(item); select('fitting'); }} toFitting={() => { setRecipe(null); select('fitting'); }}/>}
+          {panel === 'jobs' && <Jobs notify={setNotice}/>}
+          {panel === 'outfits' && <Outfits notify={setNotice}/>}
+        </div>
+        <div className="archive-links"><a href="/showcase">查看橱窗 <Icon name="outside" size={13}/></a><a href="#outfits">过往生成作品</a><a href="#jobs">生成记录</a></div>
+      </>}
+    </>}
   </main>;
 }

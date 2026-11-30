@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type Kind = 'avatar' | 'garment';
-export type LibraryItem = { id: string; name: string; kind: Kind; category: string; color: string; season: string; tags: string[]; imageUrl: string };
+export type GarmentSource = 'owned' | 'considering';
+export type LibraryItem = { id: string; name: string; kind: Kind; category: string; color: string; season: string; tags: string[]; imageUrl: string; source?: GarmentSource };
 export type Look = { id: string; title: string; scene: string; tags: string[]; imageUrl: string };
 export type Outfit = Look & { published: boolean };
 export type Job = { id: string; status: string; title: string; error?: string | null };
