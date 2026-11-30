@@ -13,11 +13,11 @@ document.title = `${personal ? '我的衣橱' : showcase ? '穿搭橱窗' : '页
 function App() {
   return <div id="top">
     <a href="#main" className="skip-link" onClick={event => {event.preventDefault(); const main = document.getElementById('main'); if (main) {main.tabIndex = -1; main.focus();}}}>跳到主要内容</a>
-    <Header studio={personal}/>
+    {showcase && <Header studio={false}/>}
     <Suspense fallback={<main id="main" className="container"><Loading text="正在打开…"/></main>}>
       {personal ? <Studio/> : showcase ? <Showcase/> : <main id="main" className="container"><Empty title="找不到这个页面" icon="image"><a className="text-link" href="/">回到我的衣橱</a></Empty></main>}
     </Suspense>
-    <Footer/>
+    {showcase && <Footer/>}
   </div>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);

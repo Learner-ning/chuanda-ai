@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { libraryUrl, useList, type LibraryItem } from './api';
-import { Empty, Failure, Icon, Loading } from './ui';
+import { Empty, Failure, Footer, Header, Icon, Loading } from './ui';
 import { Library } from './Library';
 import { Fitting, SavedLooks, type Recipe } from './Fitting';
 import { Jobs } from './Generate';
 import { Outfits } from './Outfits';
+
+const Showcase = lazy(() => import('./Showcase').then(module => ({ default: module.Showcase })));
 
 const tabs = [
   { id: 'library', label: '衣橱', icon: 'hanger' },
@@ -48,7 +50,12 @@ export default function Studio() {
     setNotice(message);
   }
   const unconfigured = !library.ready && /尚未配置/.test(library.error);
-  return <main id="main" className="container studio personal">
+  // Public visitors never get a dead end: no private access means the showcase.
+  if (denied && !library.ready) {
+    document.title = '穿搭橱窗 · 橱窗吧';
+    return <div id="top"><Header studio={false}/><Suspense fallback={<main id="main" className="container"><Loading text="正在打开橱窗…"/></main>}><Showcase/></Suspense><Footer/></div>;
+  }
+  return <div id="top"><Header studio/><main id="main" className="container studio personal">
     <div className="studio-intro"><div>
       <h1>我的衣橱</h1><p>收好自己的衣服，也试试正在考虑入手的那一件。</p>
     </div>{library.ready && <div className="wardrobe-tally" aria-label="衣橱数量">
@@ -56,10 +63,7 @@ export default function Studio() {
       <span><b>{library.items.filter(i => i.kind === 'garment' && i.source === 'considering').length}</b> 想买单品</span>
       <span><b>{library.items.filter(i => i.kind === 'avatar').length}</b> 形象照</span>
     </div>}</div>
-    {denied || unconfigured ? <Empty icon="lock" title={denied ? '验证后打开私人衣橱' : '这个地址还没有开放私人衣橱'}>
-      {denied ? <a href="/studio" className="button primary">验证身份</a> : <p>在自己的电脑上启动项目，就可以整理衣服。</p>}
-      <p><a href="/showcase" className="text-link">查看已公开的橱窗</a></p>
-    </Empty> : <>
+    {unconfigured ? <Empty icon="lock" title="这个地址还没有开放私人衣橱"><p>在自己的电脑上启动项目，就可以整理衣服。</p><p><a href="/showcase" className="text-link">查看已公开的橱窗</a></p></Empty> : <>
       {!library.ready && library.loading && <Loading text="正在打开衣橱…"/>}
       <Failure error={library.error} retry={library.reload}/>
       {library.ready && <>
@@ -79,5 +83,5 @@ export default function Studio() {
         <div className="archive-links"><a href="/showcase">查看橱窗 <Icon name="outside" size={13}/></a><a href="#outfits">过往生成作品</a><a href="#jobs">生成记录</a></div>
       </>}
     </>}
-  </main>;
+  </main><Footer/></div>;
 }
