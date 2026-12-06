@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { jsonBody, request, rowUrl, useAction, useList, type LibraryItem } from './api';
 import { libraryImage } from './Library';
-import { Confirm, Dialog, Empty, Failure, Icon, Loading, Photo } from './ui';
+import { Confirm, Dialog, Failure, Icon, Loading, Photo } from './ui';
 import './fitting.css';
 
 export type RecipeSelection = {
@@ -20,6 +20,8 @@ const slots: readonly Slot[] = ['avatarId', 'topId', 'bottomId', 'dressId'];
 const slotNames: Record<Slot, string> = { avatarId: '形象照', topId: '上装', bottomId: '下装', dressId: '连衣裙' };
 const poses: readonly Pose[] = ['正面', '行走', '侧身'];
 const combinationsUrl = '/api/admin/combinations';
+const portrait = new URL('../assets/editorial-portrait.jpg', import.meta.url).href;
+const fabric = new URL('../assets/editorial-texture.jpg', import.meta.url).href;
 const blank: RecipeSelection = { avatarId: '', topId: '', bottomId: '', dressId: '', pose: '正面' };
 
 // Categories in the library are free text. Only known, unambiguous names restrict a slot.
@@ -52,30 +54,6 @@ function selectionProblem(selection: RecipeSelection, index: ItemIndex) {
   const ids = slots.map(slot => selection[slot]).filter(Boolean);
   if (new Set(ids).size !== ids.length) return '每个位置需使用不同的素材。';
   return '';
-}
-
-function SlotPicker({ slot, selection, items, onChange }: {
-  slot: Slot; selection: RecipeSelection; items: LibraryItem[]; onChange: (slot: Slot, value: string) => void;
-}) {
-  const id = selection[slot];
-  const label = slotNames[slot];
-  const current = items.find(item => item.id === id);
-  const others = slots.filter(other => other !== slot).map(other => selection[other]);
-  const options = items.filter(item => fitsSlot(item, slot) && !others.includes(item.id));
-  const stale = id && !options.some(item => item.id === id);
-  return <label className="fit-picker">
-    <span className="fit-swatch" aria-hidden="true">
-      {current ? <Photo src={libraryImage(current)} alt="" /> : <Icon name={slot === 'avatarId' ? 'image' : 'hanger'} size={22} />}
-    </span>
-    <span className="fit-picker-field">
-      <span>{label}</span>
-      <select aria-label={`选择${label}`} value={id} onChange={event => onChange(slot, event.target.value)}>
-        <option value="">{options.length ? `选择${label}` : `暂无可选${label}`}</option>
-        {stale && <option value={id} disabled>{current ? `${current.name}（需更换）` : '原素材已移除'}</option>}
-        {options.map(item => <option value={item.id} key={item.id}>{[item.name, item.category, item.kind === 'garment' && (item.source === 'considering' ? '想买的' : '已经有的')].filter(Boolean).join(' · ')}</option>)}
-      </select>
-    </span>
-  </label>;
 }
 
 // Three pose studies drawn as articulated figures. Ink lines distinguish the foreground limbs.
@@ -116,19 +94,21 @@ function PoseStudy({ pose }: { pose: Pose }) {
 function ReferencePhoto({ slot, id, index }: { slot: Slot; id: string; index: ItemIndex }) {
   const item = index.get(id);
   return <figure className="fit-print">
-    <div className="fit-photo">
-      {item ? <Photo src={libraryImage(item)} alt={item.name} /> : <span className="fit-missing"><Icon name="image" />素材已移除</span>}
-    </div>
+    <div className="fit-photo">{item ? <Photo src={libraryImage(item)} alt={item.name} eager={slot === 'avatarId'}/> : <span className="fit-missing"><Icon name="image"/>素材已移除</span>}</div>
     <figcaption><span>{slotNames[slot]}</span><strong>{item?.name || '素材已移除'}</strong></figcaption>
   </figure>;
 }
 
 function LookBoard({ selection, index }: { selection: RecipeSelection; index: ItemIndex }) {
   const garments = slots.filter(slot => slot !== 'avatarId' && selection[slot]);
-  return <div className="fit-board" role="group" aria-label={`${selection.pose}姿势示意与素材原图拼贴`}>
-    <figure className="fit-study"><PoseStudy pose={selection.pose} /><figcaption><span>{selection.pose}</span>姿势示意</figcaption></figure>
-    <ReferencePhoto slot="avatarId" id={selection.avatarId} index={index} />
-    <div className="fit-garments">{garments.map(slot => <ReferencePhoto key={slot} slot={slot} id={selection[slot]} index={index} />)}</div>
+  const hasClothes = garments.length > 0;
+  return <div className="fit-board" role="group" aria-label={selection.pose + '姿势示意与素材原图拼贴'}>
+    <div className={'fit-images' + (hasClothes ? '' : ' fit-solo')}>
+      {selection.avatarId ? <ReferencePhoto slot="avatarId" id={selection.avatarId} index={index}/> :
+        <figure className="fit-print fit-example"><div className="fit-photo"><img src={portrait} alt="格纹西装人像示例" width="1050" height="1575"/></div><figcaption>示例照片</figcaption></figure>}
+      {hasClothes && <div className="fit-garments">{garments.map(slot => <ReferencePhoto key={slot} slot={slot} id={selection[slot]} index={index}/>)}</div>}
+    </div>
+    <div className="fit-board-note"><span>{hasClothes ? '搭配原图拼贴' : selection.avatarId ? '形象照原图' : '形象照示例'}</span><span className="fit-study"><PoseStudy pose={selection.pose}/>{selection.pose}姿势示意</span></div>
   </div>;
 }
 
@@ -166,77 +146,54 @@ export function Fitting(props: FittingProps) {
 }
 
 function FittingEditor({ items, initial, toLibrary, onSaved }: FittingProps) {
-  const [selection, setSelection] = useState<RecipeSelection>(initial || blank);
-  const [dressMode, setDressMode] = useState(() => initial ? Boolean(initial.dressId) :
-    items.some(item => fitsSlot(item, 'dressId')) && !items.some(item => fitsSlot(item, 'topId') || fitsSlot(item, 'bottomId')));
-  const [generated, setGenerated] = useState<{ signature: string; poses: Pose[] } | null>(null);
-  const [saving, setSaving] = useState(false);
-  const previewHeading = useRef<HTMLHeadingElement>(null);
   const index = useMemo(() => new Map(items.map(item => [item.id, item])), [items]);
+  const avatar = items.find(item => item.kind === 'avatar');
+  const firstClothingSlot = (['topId', 'bottomId', 'dressId'] as const).find(slot => items.some(item => fitsSlot(item, slot)));
+  const [selection, setSelection] = useState<RecipeSelection>(() => initial || { ...blank, avatarId: avatar?.id || '' });
+  const [slot, setSlot] = useState<Slot>(() => {
+    if (initial?.dressId) return 'dressId';
+    if (initial?.bottomId && !initial.topId) return 'bottomId';
+    return firstClothingSlot || 'topId';
+  });
+  const [saving, setSaving] = useState(false);
   const problem = selectionProblem(selection, index);
-  const signature = JSON.stringify(slots.map(slot => {
-    const item = index.get(selection[slot]);
-    return item ? [item.id, item.name, item.category, libraryImage(item)] : selection[slot];
-  }));
-  const generatedPoses = generated?.signature === signature ? generated.poses : [];
-  const ready = !problem && generatedPoses.includes(selection.pose);
-  const hasAvatar = items.some(item => fitsSlot(item, 'avatarId'));
-  const hasGarment = items.some(item => fitsSlot(item, 'topId') || fitsSlot(item, 'bottomId') || fitsSlot(item, 'dressId'));
-  const missing = slots.filter(slot => selection[slot] && !index.has(selection[slot])).map(slot => slotNames[slot]);
-  const selectedClothes = [selection.topId, selection.bottomId, selection.dressId].map(id => index.get(id)?.name).filter(Boolean);
-  function changeSlot(slot: Slot, value: string) {
-    setGenerated(null);
-    setSelection(previous => ({ ...previous, [slot]: value }));
+  const otherId = slot === 'topId' ? selection.bottomId : slot === 'bottomId' ? selection.topId : '';
+  const options = items.filter(item => fitsSlot(item, slot) && item.id !== otherId);
+  const selectedNames = [selection.topId, selection.bottomId, selection.dressId].map(id => index.get(id)?.name).filter(Boolean);
+  function choose(id: string) {
+    setSelection(previous => {
+      const next = { ...previous, [slot]: id };
+      if (id && slot === 'dressId') { next.topId = ''; next.bottomId = ''; }
+      if (id && (slot === 'topId' || slot === 'bottomId')) next.dressId = '';
+      return next;
+    });
   }
-  function changeMode(dress: boolean) {
-    if (dress === dressMode) return;
-    setDressMode(dress);
-    setGenerated(null);
-    setSelection(previous => ({ ...previous, ...(dress ? { topId: '', bottomId: '' } : { dressId: '' }) }));
-  }
-  function generate() {
-    if (problem) return;
-    if (!ready) setGenerated({ signature, poses: [...generatedPoses, selection.pose] });
-    previewHeading.current?.focus();
-  }
-  return <section aria-labelledby="fit-title" className="fit-room">
-    <div className="section-title"><h2 id="fit-title">试穿间</h2>
-      {hasAvatar && hasGarment && <button type="button" className="text-button fit-link" onClick={toLibrary}>衣橱 <Icon name="arrow" size={15} /></button>}
+  return <section className="fit-room" aria-labelledby="fit-title">
+    <div className="page-heading"><h1 id="fit-title">试穿间</h1>
+      {avatar && firstClothingSlot && <button type="button" className="button primary" disabled={Boolean(problem)} aria-describedby={problem ? 'fit-hint' : undefined} onClick={() => setSaving(true)}><Icon name="stack" size={17}/>保存搭配</button>}
     </div>
-    {!hasAvatar || !hasGarment ? <Empty title={!hasAvatar && !hasGarment ? '先为衣橱添入素材' : !hasAvatar ? '还缺一张形象照' : '还缺一件可搭配的衣物'}>
-      {missing.length > 0 && <p>原搭配中的{missing.join('、')}已移除。</p>}
-      <p>{!hasAvatar && !hasGarment ? '上传一张形象照和一件衣物，即可开始试穿搭配。' : !hasAvatar ? '到衣橱上传形象照，即可与衣物一起预览。' : '到衣橱上传上装、下装或连衣裙，即可预览。'}</p>
-      <button className="button primary" onClick={toLibrary}><Icon name="upload" />去衣橱上传</button>
-    </Empty> : <div className="fit-workspace">
-      <div className="fit-controls">
-        <h3>选择素材</h3>
-        <SlotPicker slot="avatarId" items={items} selection={selection} onChange={changeSlot} />
-        <div className="fit-modes" role="group" aria-label="搭配方式">
-          <button type="button" aria-pressed={!dressMode} onClick={() => changeMode(false)}>分件搭配</button>
-          <button type="button" aria-pressed={dressMode} onClick={() => changeMode(true)}>连衣裙</button>
+    <div className="fit-workspace">
+      <section className="fit-preview" aria-label="搭配预览"><LookBoard selection={selection} index={index}/></section>
+      {!avatar || !firstClothingSlot ? <div className="fit-setup">
+        <h2>{!avatar && !firstClothingSlot ? '从你的照片开始' : !avatar ? '添一张形象照' : '选一件衣服入橱'}</h2>
+        <p>{!avatar && !firstClothingSlot ? '在衣橱添加一张形象照和一件衣物，即可开始搭配。' : !avatar ? '到衣橱添加自己的照片，和衣物一起预览。' : '衣服照片和购物截图都可以用来搭配。'}</p>
+        <button className="button primary" onClick={toLibrary}><Icon name="plus" size={16}/>去衣橱添加</button>
+      </div> : <div className="fit-controls">
+        <div className="fit-control-heading"><h2>选择素材</h2><button className="text-button fit-link" onClick={toLibrary}>管理素材 <Icon name="arrow" size={15}/></button></div>
+        <div className="fit-slot-bar"><div className="source-tabs" role="group" aria-label="素材位置">{slots.map(value =>
+          <button type="button" key={value} aria-pressed={slot === value} onClick={() => setSlot(value)}>{slotNames[value]}</button>)}</div>
+          {selection[slot] && <button type="button" className="text-button fit-clear" onClick={() => choose('')}>移除{slotNames[slot]}</button>}
         </div>
-        <div className="fit-slots">{(dressMode ? ['dressId'] as const : ['topId', 'bottomId'] as const).map(slot => <SlotPicker key={slot} slot={slot} items={items} selection={selection} onChange={changeSlot} />)}</div>
-        <div className="fit-generate">
-          <fieldset className="fit-poses"><legend>预览姿势</legend><div>{poses.map(pose =>
-            <button type="button" key={pose} aria-pressed={selection.pose === pose} onClick={() => setSelection(previous => ({ ...previous, pose }))}>
-              {pose}{generatedPoses.includes(pose) && <><Icon name="check" size={12} /><span className="sr-only">已生成</span></>}
-            </button>)}</div></fieldset>
-          {problem && <p id="fit-hint" aria-live="polite">{problem}</p>}
-          <button type="button" className="button primary" disabled={Boolean(problem)} aria-describedby={problem ? 'fit-hint' : undefined} onClick={generate}><Icon name="grid" size={16} />{ready ? '查看' : '生成'}{selection.pose}预览</button>
-        </div>
-      </div>
-      <section className="fit-preview" aria-labelledby="fit-preview-heading">
-        <header className="fit-preview-head"><h3 id="fit-preview-heading" tabIndex={-1} ref={previewHeading}>搭配预览</h3></header>
-        {ready ? <>
-          <LookBoard selection={selection} index={index} />
-          <div className="fit-board-footer"><p>素材原图拼贴 · 姿势示意</p><button type="button" className="button secondary" onClick={() => setSaving(true)}><Icon name="plus" size={16} />保存搭配</button></div>
-        </> : <div className="fit-preview-empty">
-          <span className="fit-print-icon" aria-hidden="true"><Icon name="image" size={25} /></span>
-          <p>{problem ? '选好形象照和衣服后，即可生成预览。' : `点击「生成${selection.pose}预览」，查看原图拼贴和姿势示意。`}</p>
-        </div>}
-      </section>
-    </div>}
-    {saving && ready && <SaveRecipe selection={selection} defaultTitle={initial?.title || selectedClothes.join(' · ')} onClose={() => setSaving(false)} onSaved={() => { setSaving(false); onSaved(); }} />}
+        {options.length > 0 ? <div className="fit-options" role="group" aria-label={'选择' + slotNames[slot]}>{options.map(item =>
+          <button className="fit-option" type="button" key={item.id} aria-label={item.name} title={item.name} aria-pressed={item.id === selection[slot]} onClick={() => choose(item.id)}>
+            <span className="option-image"><Photo src={libraryImage(item)} alt=""/>{item.id === selection[slot] && <span className="option-check"><Icon name="check" size={13}/></span>}</span>
+            <span className="option-name">{item.name}</span>
+          </button>)}</div> : <p className="fit-hint">暂无可选的{slotNames[slot]}。<button className="text-button" onClick={toLibrary}>去衣橱添加</button></p>}
+        <fieldset className="fit-poses"><legend>姿势示意</legend><div>{poses.map(pose => <button type="button" key={pose} aria-pressed={selection.pose === pose} onClick={() => setSelection(previous => ({ ...previous, pose }))}>{pose}</button>)}</div></fieldset>
+        {problem && <p id="fit-hint" className="fit-hint" role="status">{problem}</p>}
+      </div>}
+    </div>
+    {saving && !problem && <SaveRecipe selection={selection} defaultTitle={initial?.title || selectedNames.join(' · ')} onClose={() => setSaving(false)} onSaved={() => { setSaving(false); onSaved(); }}/>}
   </section>;
 }
 
@@ -253,12 +210,15 @@ export function SavedLooks({ items, onReuse, toFitting }: { items: LibraryItem[]
   const [removing, setRemoving] = useState<Recipe | null>(null);
   const index = useMemo(() => new Map(items.map(item => [item.id, item])), [items]);
   return <section aria-labelledby="fit-saved-title" className="fit-archive">
-    <div className="section-title"><h2 id="fit-saved-title">我的搭配</h2>
+    <div className="page-heading"><h1 id="fit-saved-title">我的搭配</h1>
       {saved.items.length > 0 && <button type="button" className="button primary" onClick={toFitting}><Icon name="plus" size={16} />新建搭配</button>}
     </div>
     {saved.loading && <Loading text="正在读取搭配…" />}
     <Failure error={saved.error} retry={saved.reload} />
-    {saved.ready && !saved.loading && !saved.error && !saved.items.length && <Empty title="还没有保存的搭配"><p>在试穿间生成预览后，保存喜欢的衣物组合。</p><button type="button" className="button primary" onClick={toFitting}>去试穿间 <Icon name="arrow" size={16} /></button></Empty>}
+    {saved.ready && !saved.loading && !saved.error && !saved.items.length && <div className="album-empty">
+      <img src={fabric} alt="" width="580" height="387"/>
+      <div className="fit-setup"><h2>还没有保存的搭配</h2><p>在试穿间挑好衣服，就能把组合收在这里。</p><button type="button" className="button primary" onClick={toFitting}>去试穿间 <Icon name="arrow" size={16}/></button></div>
+    </div>}
     <div className="fit-saved-grid">{saved.items.map(recipe => {
       const problem = selectionProblem(recipe, index);
       return <article className="fit-saved-card" key={recipe.id}>

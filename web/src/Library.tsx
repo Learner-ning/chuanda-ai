@@ -6,7 +6,6 @@ import { Confirm, Dialog, Empty, Failure, Icon, Photo, Tags } from './ui';
 export const kindName = { avatar: '形象照', garment: '衣服' };
 export const libraryImage = (item: LibraryItem) => item.imageUrl || `${rowUrl(libraryUrl, item.id)}/image`;
 const sourceNames = { owned: '已经有的', considering: '想买的' };
-const clothPhoto = new URL('../assets/editorial-texture.jpg', import.meta.url).href;
 const portraitPhoto = new URL('../assets/editorial-portrait.jpg', import.meta.url).href;
 
 function Details({ kind, item, source = 'owned' }: { kind: Kind; item?: LibraryItem; source?: GarmentSource }) {
@@ -26,7 +25,7 @@ function details(form: HTMLFormElement) {
   const value = (key: string) => String(data.get(key) || '').trim();
   return { category: value('category'), color: value('color'), season: value('season'), tags: splitTags(value('tags')), source: value('source') || 'owned' };
 }
-function EditItem({ item, close, saved }: { item: LibraryItem; close: () => void; saved: () => void }) {
+function EditItem({ item, close, saved, onRemove }: { item: LibraryItem; close: () => void; saved: () => void; onRemove: () => void }) {
   const action = useAction();
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -39,7 +38,7 @@ function EditItem({ item, close, saved }: { item: LibraryItem; close: () => void
   }
   return <Dialog title={`编辑${kindName[item.kind]}`} onClose={close} busy={action.busy}><form onSubmit={submit}>
     <fieldset className="form-fields" disabled={action.busy}><label>名称<input name="name" defaultValue={item.name} required maxLength={120}/></label><Details kind={item.kind} item={item}/></fieldset>
-    <Failure error={action.error}/><div className="actions"><button type="button" className="button secondary" disabled={action.busy} onClick={close}>返回</button><button className="button primary" disabled={action.busy}>保存修改</button></div>
+    <Failure error={action.error}/><div className="actions"><button type="button" className="text-button danger" onClick={onRemove} disabled={action.busy}>删除照片</button><button type="button" className="button secondary" disabled={action.busy} onClick={close}>返回</button><button className="button primary" disabled={action.busy}>保存修改</button></div>
   </form></Dialog>;
 }
 function Upload({ initial, source, close, reload, saved }: { initial: Kind; source: GarmentSource; close: () => void; reload: () => void; saved: (text: string) => void }) {
@@ -102,15 +101,10 @@ function Upload({ initial, source, close, reload, saved }: { initial: Kind; sour
       <button className="button primary" disabled={action.busy || !files.length}>{action.busy ? '入库中…' : failures.length ? '重试剩余照片' : '放进衣橱'}</button></div>
   </form></Dialog>;
 }
-function FirstItems({ add }: { add: (kind: Kind) => void }) {
-  return <div className="first-items">{([
-    ['garment', clothPhoto, '添加第一件衣服', '拍一张已有的衣服，或选一张想买的衣服截图。'],
-    ['avatar', portraitPhoto, '添加一张形象照', '选自己的照片，搭配时就能放在一起看。'],
-  ] as const).map(([kind, image, title, hint]) => <button key={kind} className="first-item" onClick={() => add(kind)}>
-    <span className="first-item-image"><img src={image} alt=""/><small>示例照片</small></span><span className="first-item-copy"><strong>{title}</strong><small>{hint}</small><Icon name="arrow"/></span>
-  </button>)}</div>;
-}
-export function Library({ items, reload, notify }: { items: LibraryItem[]; reload: () => void; notify: (text: string) => void }) {
+
+export function Library({ items, reload, notify, toFitting }: {
+  items: LibraryItem[]; reload: () => void; notify: (text: string) => void; toFitting: () => void;
+}) {
   const [group, setGroup] = useState<'all' | GarmentSource | 'avatar'>('all');
   const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
@@ -125,17 +119,38 @@ export function Library({ items, reload, notify }: { items: LibraryItem[]; reloa
     return matchesGroup && (!category || (item.kind === 'garment' && item.category === category)) && [item.name, item.category, item.color, item.season, ...item.tags].join(' ').toLocaleLowerCase().includes(term);
   });
   function finish(text: string) { setEdit(null); setUpload(null); setRemove(null); reload(); notify(text); }
-  return <section aria-labelledby="library-title">
-    <div className="section-title"><h2 id="library-title">衣橱清单</h2><button className="button primary" onClick={() => setUpload(group === 'avatar' ? 'avatar' : 'garment')}><Icon name="plus"/>添加照片</button></div>
-    <div className="library-filter"><div className="segmented" aria-label="按来源筛选">{(['all','owned','considering','avatar'] as const).map(value =>
-      <button key={value} aria-pressed={group === value} onClick={() => { setGroup(value); if (value === 'avatar') setCategory(''); }}>{value === 'all' ? '全部' : value === 'avatar' ? '形象照' : sourceNames[value]}</button>)}</div>
-      <div className="library-search">{group !== 'avatar' && <select aria-label="按品类筛选" value={category} onChange={e => setCategory(e.target.value)}><option value="">全部品类</option>{categories.map(value => <option key={value}>{value}</option>)}</select>}
-      <input type="search" aria-label="搜索衣橱" placeholder="搜索名称、颜色、标签…" value={search} onChange={e => setSearch(e.target.value)}/></div></div>
-    {!items.length ? <FirstItems add={setUpload}/> : !result.length ? <Empty title="没有找到符合条件的照片"><button className="text-button" onClick={() => {setGroup('all'); setCategory(''); setSearch('');}}>清除筛选</button></Empty> :
-      <div className="asset-grid">{result.map(item => <article key={item.id} className="asset-card"><div className="asset-picture"><Photo src={libraryImage(item)} alt={item.name}/><span className="type-label">{item.kind === 'avatar' ? '形象照' : sourceNames[item.source || 'owned']}</span></div>
-        <div className="asset-content"><h3>{item.name}</h3><p className="muted">{[item.category,item.color,item.season].filter(Boolean).join(' · ')}</p><Tags tags={item.tags}/><div className="card-actions"><button className="text-button" onClick={() => setEdit(item)}>编辑</button><button className="text-button danger" onClick={() => setRemove(item)}>删除</button></div></div></article>)}</div>}
+  const avatars = items.filter(item => item.kind === 'avatar').length;
+  const considering = items.filter(item => item.kind === 'garment' && item.source === 'considering').length;
+  const owned = items.length - avatars - considering;
+  return <>
+    <section className={'wardrobe-cover' + (items.length ? '' : ' is-empty')} aria-labelledby="wardrobe-title">
+      <div className="wardrobe-intro">
+        <h1 id="wardrobe-title">我的衣橱</h1>
+        {items.length ? <p className="wardrobe-counts" aria-label="衣橱数量"><span><b>{owned}</b> 已有单品</span><span><b>{considering}</b> 想买的</span><span><b>{avatars}</b> 形象照</span></p> :
+          <p>从一件衣服或一张自己的照片开始。</p>}
+        <div className="cover-actions">{items.length ?
+          <button type="button" className="button primary" onClick={toFitting}>进入试穿间 <Icon name="arrow" size={17}/></button> : <>
+            <button type="button" className="button primary" onClick={() => setUpload('garment')}><Icon name="plus" size={17}/>添加照片</button>
+            <button type="button" className="text-button" onClick={() => setUpload('avatar')}>添加形象照</button>
+          </>}</div>
+      </div>
+      <figure className="wardrobe-photo"><img src={portraitPhoto} alt="格纹西装与长靴的穿搭示例" width="1050" height="1575" fetchPriority="high"/><figcaption>穿搭示例</figcaption></figure>
+    </section>
+    {items.length > 0 && <section className="wardrobe-list" aria-labelledby="library-title">
+      <div className="section-title"><h2 id="library-title">衣橱清单</h2><button className="button secondary" onClick={() => setUpload(group === 'avatar' ? 'avatar' : 'garment')}><Icon name="plus" size={16}/>添加照片</button></div>
+      <div className="library-filter"><div className="source-tabs" role="group" aria-label="按来源筛选">{(['all','owned','considering','avatar'] as const).map(value =>
+        <button key={value} aria-pressed={group === value} onClick={() => { setGroup(value); if (value === 'avatar') setCategory(''); }}>{value === 'all' ? '全部' : value === 'avatar' ? '形象照' : sourceNames[value]}</button>)}</div>
+        <div className="library-search">{group !== 'avatar' && <select aria-label="按品类筛选" value={category} onChange={e => setCategory(e.target.value)}><option value="">全部品类</option>{categories.map(value => <option key={value}>{value}</option>)}</select>}
+          <input type="search" aria-label="搜索衣橱" placeholder="搜索名称、颜色、标签" value={search} onChange={e => setSearch(e.target.value)}/></div>
+      </div>
+      {!result.length ? <Empty title="没有找到符合条件的照片"><button className="text-button" onClick={() => {setGroup('all'); setCategory(''); setSearch('');}}>清除筛选</button></Empty> :
+        <div className="asset-grid">{result.map(item => <article key={item.id} className="asset-card">
+          <button type="button" className="asset-picture" aria-label={'编辑' + item.name} onClick={() => setEdit(item)}><Photo src={libraryImage(item)} alt={item.name}/><span className="asset-edit"><Icon name="edit" size={15}/></span></button>
+          <div className="asset-content"><small>{item.kind === 'avatar' ? '形象照' : sourceNames[item.source || 'owned']}</small><h3>{item.name}</h3><p className="muted">{[item.category,item.color,item.season].filter(Boolean).join(' · ')}</p><Tags tags={item.tags}/></div>
+        </article>)}</div>}
+    </section>}
     {upload && <Upload initial={upload} source={group === 'considering' ? 'considering' : 'owned'} close={() => setUpload(null)} reload={reload} saved={message => { setCategory(''); setSearch(''); setGroup('all'); finish(message); }}/>}
-    {edit && <EditItem item={edit} close={() => setEdit(null)} saved={() => finish('衣橱资料已保存。')}/>}
+    {edit && <EditItem item={edit} close={() => setEdit(null)} saved={() => finish('衣橱资料已保存。')} onRemove={() => {setRemove(edit); setEdit(null);}}/>}
     {remove && <Confirm title={`删除${kindName[remove.kind]}？`} detail={`将从衣橱移除「${remove.name}」及其图片。`} actionLabel="确认删除" onClose={() => setRemove(null)} busy={deletion.busy} error={deletion.error} onConfirm={() => void deletion.run(async () => { await request(rowUrl(libraryUrl,remove.id), {method:'DELETE'}); finish('照片已删除。'); })}/>}
-  </section>;
+  </>;
 }

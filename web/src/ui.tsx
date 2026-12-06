@@ -22,10 +22,10 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={paths[name]}/></svg>;
 }
 export function Brand() {
-  return <a className="brand" href="/" aria-label="橱窗吧首页"><span className="brand-symbol" aria-hidden="true"><span/></span><span className="brand-word">橱窗吧<span className="brand-en" lang="en">VITRINE</span></span></a>;
+  return <a className="brand" href="/" aria-label="橱窗吧首页"><span className="brand-mark"><Icon name="hanger" size={23}/></span><span className="brand-word">橱窗吧</span></a>;
 }
-export function Header({ studio }: { studio: boolean }) {
-  return <header className="site-header"><div className="container header-row"><Brand/>{studio ? <span className="private-label"><Icon name="lock" size={14}/>个人空间</span> : <a className="text-link" href="/">回到我的衣橱</a>}</div></header>;
+export function Header({ studio, children }: { studio: boolean; children?: ReactNode }) {
+  return <header className="site-header"><div className="container header-row"><Brand/>{children}{studio ? <span className="private-label"><Icon name="lock" size={14}/>个人空间</span> : <a className="text-link" href="/">回到我的衣橱</a>}</div></header>;
 }
 export function Footer() {
   return <footer className="site-footer"><div className="container footer-row"><span>橱窗吧 <i lang="en">Vitrine</i></span><button className="text-button" onClick={() => window.scrollTo({ top: 0 })}>回到顶部 ↑</button></div></footer>;
