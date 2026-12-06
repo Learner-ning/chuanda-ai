@@ -8,6 +8,12 @@
 
 在目标 Cloudflare 账户使用 Wrangler `4.169.0`。先通过 `npx --yes wrangler@4.169.0 whoami` 核对账户。个人数据使用独立的正式库和桶，预览或演练另建专用资源。
 
+### 界面改版发布（2026 年 12 月 6 日）
+
+衣橱与试穿间改为以照片为主的界面：首页用封面介绍衣橱，单品相册直接点选进入编辑；试穿间点缩略图即更新搭配预览，保存按钮位于页面标题旁；手机端把「衣橱」「试穿间」「我的搭配」固定在底部。改动合并到 `main` 与 `feature/personal-showcase`（提交 `f06b443`），随后用 `npx --yes wrangler@4.169.0 deploy --config wrangler.jsonc` 发布，版本 `a7a06ce9-1fab-49ba-9dfc-d2ec4b547dc9`。
+
+发布后核对：`/health` 返回 200；首页返回新构建资源（`index-MjsbttNl.js`、`index-DBPl-YDB.css`）；`/showcase` 与 `/api/showcase` 返回 200；未登录访问 `/studio` 与 `/api/admin/library` 仍 302 到 Access 登录页，`kid` 与应用 AUD 一致；访客打开 `/` 自动回落到公开橱窗。线上橱窗桌面与手机截图见 `drafts/browser/live-showcase.png`、`live-showcase-mobile.png`。生产库暂无已发布作品，因此档案显示 0 件。
+
 ### 当前进度（2026 年 11 月 29 日）
 
 已完成：账号 OAuth 授权；D1 `chuanda-wardrobe`（`5c4bc081-c339-4ce8-abeb-32570db3a238`）已建并应用三项迁移；R2 `chuanda-private-images`、`chuanda-published-images` 已建，保持无自定义域名与公共开发地址；队列 `chuanda-generation` 已建并绑定生产者与消费者；Worker `chuanda-ai` 已绑定自定义域名 `chuanda.dpdns.org`；`main` 分支已同步。账号中原有 R2 桶 `chuanda` 未改动。
