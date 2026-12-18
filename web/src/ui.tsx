@@ -16,19 +16,39 @@ const paths = {
   check: 'm4 12 5 5L20 6', edit: 'm4 15 11-11 4 4L8 19l-5 1zm9-9 4 4',
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-14v5l3 2',
   studio: 'M4 13h6V4H4zm10 7h6V4h-6zM4 20h6v-3H4z',
+  heart: 'M20.8 5.9a5.4 5.4 0 0 0-7.6 0L12 7.1l-1.2-1.2a5.4 5.4 0 1 0-7.6 7.6L12 22l8.8-8.5a5.4 5.4 0 0 0 0-7.6Z',
+  search: 'M18.4 10.6a7.8 7.8 0 1 1-15.6 0 7.8 7.8 0 0 1 15.6 0ZM16.2 16.2l5 5',
+  previous: 'M21 12H3m7-7-7 7 7 7', next: 'M3 12h18m-7-7 7 7-7 7',
+  up: 'M12 20V4m-7 7 7-7 7 7',
+  camera: 'M9 4h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3l2-3Zm7 9a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
 };
 export type IconName = keyof typeof paths;
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={paths[name]}/></svg>;
 }
+export function Spark({ size = 22 }: { size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+    <path d="M16 0c1.6 11.8 4.2 14.4 16 16-11.8 1.6-14.4 4.2-16 16C14.4 20.2 11.8 17.6 0 16 11.8 14.4 14.4 11.8 16 0Z"/>
+  </svg>;
+}
 export function Brand() {
-  return <a className="brand" href="/" aria-label="橱窗吧首页"><span className="brand-mark"><Icon name="hanger" size={23}/></span><span className="brand-word">橱窗吧</span></a>;
+  return <a className="brand" href="/" aria-label="橱窗吧首页"><span lang="en">Vitrine<Spark size={13}/></span><b>橱窗吧</b></a>;
 }
-export function Header({ studio, children }: { studio: boolean; children?: ReactNode }) {
-  return <header className="site-header"><div className="container header-row"><Brand/>{children}{studio ? <span className="private-label"><Icon name="lock" size={14}/>个人空间</span> : <a className="text-link" href="/">回到我的衣橱</a>}</div></header>;
+export function Header({ studio, children, onSearch }: { studio?: boolean; children?: ReactNode; onSearch?: () => void }) {
+  return <header className="site-header"><div className="container header-row">
+    <Brand/>{children}
+    <div className="header-actions">{studio
+      ? <a className="button secondary" href="/showcase">查看橱窗 <Icon name="outside" size={16}/></a>
+      : <><button className="icon-button" aria-label="搜索穿搭" onClick={onSearch}><Icon name="search" size={22}/></button>
+        <a className="button primary wardrobe-link" href="/studio"><Icon name="hanger" size={21}/>我的衣橱</a></>}
+    </div>
+  </div></header>;
 }
-export function Footer() {
-  return <footer className="site-footer"><div className="container footer-row"><span>橱窗吧 <i lang="en">Vitrine</i></span><button className="text-button" onClick={() => window.scrollTo({ top: 0 })}>回到顶部 ↑</button></div></footer>;
+export function Footer({ children }: { children?: ReactNode }) {
+  return <footer className="site-footer"><div className="container footer-row">
+    <span className="colophon"><Spark size={14}/> 橱窗吧 <i lang="en">Vitrine</i></span>
+    {children}<button className="text-button" onClick={() => window.scrollTo({ top: 0 })}>回到顶部 <Icon name="up" size={15}/></button>
+  </div></footer>;
 }
 export function Dialog({ title, onClose, busy = false, wide = false, onKeyDown, children }: { title: string; onClose: () => void; busy?: boolean; wide?: boolean; onKeyDown?: React.KeyboardEventHandler<HTMLDialogElement>; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);

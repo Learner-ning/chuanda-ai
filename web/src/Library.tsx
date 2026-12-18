@@ -1,12 +1,13 @@
 import React, { useDeferredValue, useEffect, useRef, useState, type FormEvent } from 'react';
 import { jsonBody, libraryUrl, messageOf, request, rowUrl, splitTags, useAction, type GarmentSource, type Kind, type LibraryItem } from './api';
 import { compressImage, uploadTypes } from './compress';
-import { Confirm, Dialog, Empty, Failure, Icon, Photo, Tags } from './ui';
+import { Confirm, Dialog, Empty, Failure, Icon, Photo, Spark, Tags } from './ui';
 
 export const kindName = { avatar: '形象照', garment: '衣服' };
 export const libraryImage = (item: LibraryItem) => item.imageUrl || `${rowUrl(libraryUrl, item.id)}/image`;
 const sourceNames = { owned: '已经有的', considering: '想买的' };
-const portraitPhoto = new URL('../assets/editorial-portrait.jpg', import.meta.url).href;
+const closetPhoto = new URL('../assets/wardrobe.webp', import.meta.url).href;
+const flatLay = new URL('../assets/denim.webp', import.meta.url).href;
 
 function Details({ kind, item, source = 'owned' }: { kind: Kind; item?: LibraryItem; source?: GarmentSource }) {
   return <>
@@ -37,7 +38,10 @@ function EditItem({ item, close, saved, onRemove }: { item: LibraryItem; close: 
     });
   }
   return <Dialog title={`编辑${kindName[item.kind]}`} onClose={close} busy={action.busy}><form onSubmit={submit}>
-    <fieldset className="form-fields" disabled={action.busy}><label>名称<input name="name" defaultValue={item.name} required maxLength={120}/></label><Details kind={item.kind} item={item}/></fieldset>
+    <fieldset className="form-fields" disabled={action.busy}>
+      <div className="edit-name"><Photo src={libraryImage(item)} alt={item.name} eager/><label>名称<input name="name" defaultValue={item.name} required maxLength={120}/></label></div>
+      <Details kind={item.kind} item={item}/>
+    </fieldset>
     <Failure error={action.error}/><div className="actions"><button type="button" className="text-button danger" onClick={onRemove} disabled={action.busy}>删除照片</button><button type="button" className="button secondary" disabled={action.busy} onClick={close}>返回</button><button className="button primary" disabled={action.busy}>保存修改</button></div>
   </form></Dialog>;
 }
@@ -46,10 +50,17 @@ function Upload({ initial, source, close, reload, saved }: { initial: Kind; sour
   const [files, setFiles] = useState<File[]>([]);
   const [name, setName] = useState('');
   const [preview, setPreview] = useState('');
+  const [dragging, setDragging] = useState(false);
   const [progress, setProgress] = useState('');
   const [failures, setFailures] = useState<string[]>([]);
   const totalSaved = useRef(0);
   const action = useAction();
+  function chooseFiles(list: FileList | null) {
+    if (action.busy || !list?.length) return;
+    const selected = Array.from(list);
+    setFiles(selected); setFailures([]); setProgress('');
+    setName(selected.length === 1 ? selected[0].name.replace(/\.[^.]+$/, '').slice(0, 120) : '');
+  }
   useEffect(() => {
     if (files.length !== 1) { setPreview(''); return; }
     const url = URL.createObjectURL(files[0]); setPreview(url);
@@ -86,11 +97,13 @@ function Upload({ initial, source, close, reload, saved }: { initial: Kind; sour
   return <Dialog title={kind === 'garment' ? '添加衣服' : '添加形象照'} onClose={close} busy={action.busy}><form onSubmit={submit}>
     <fieldset className="form-fields" disabled={action.busy}>
       <label>照片类型<select value={kind} onChange={e => setKind(e.target.value as Kind)}><option value="garment">衣服或购物截图</option><option value="avatar">我的形象照</option></select></label>
-      <label className="upload-field"><span><Icon name="upload"/>选择照片</span><small>支持多选 JPEG、PNG、WebP。照片会逐张压缩入库。</small>
-        <input type="file" accept={uploadTypes} multiple onChange={event => {
-          const selected = Array.from(event.target.files || []); setFiles(selected); setFailures([]); setProgress('');
-          setName(selected.length === 1 ? selected[0].name.replace(/\.[^.]+$/, '').slice(0, 120) : '');
-        }}/></label>
+      <label className={`upload-field ${dragging ? 'dragging' : ''}`}
+        onDragOver={e => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
+        onDrop={e => { e.preventDefault(); setDragging(false); chooseFiles(e.dataTransfer.files); }}>
+        <span><Icon name="upload"/>{files.length ? '重新选择照片' : '选择照片'}<span className="drop-hint">或拖放到这里</span></span>
+        <small>支持多选 JPEG、PNG、WebP</small>
+        <input type="file" aria-label="选择照片" accept={uploadTypes} multiple onChange={e => { chooseFiles(e.target.files); e.target.value = ''; }}/>
+      </label>
       {files.length === 1 && <><div className="file-preview">{preview && <img src={preview} alt="待上传照片"/>}<span>{files[0].name}</span></div><label>名称<input value={name} maxLength={120} onChange={event => setName(event.target.value)} placeholder="给照片起个名字"/></label></>}
       {files.length > 1 && <p className="muted">已选 {files.length} 张。每张用文件名命名，下面填写的信息应用到这批照片。</p>}
       <Details kind={kind} source={source}/>
@@ -119,34 +132,36 @@ export function Library({ items, reload, notify, toFitting }: {
     return matchesGroup && (!category || (item.kind === 'garment' && item.category === category)) && [item.name, item.category, item.color, item.season, ...item.tags].join(' ').toLocaleLowerCase().includes(term);
   });
   function finish(text: string) { setEdit(null); setUpload(null); setRemove(null); reload(); notify(text); }
-  const avatars = items.filter(item => item.kind === 'avatar').length;
+  const avatar = items.filter(item => item.kind === 'avatar').length;
   const considering = items.filter(item => item.kind === 'garment' && item.source === 'considering').length;
-  const owned = items.length - avatars - considering;
+  const counts = { all: items.length, avatar, considering, owned: items.length - avatar - considering };
   return <>
-    <section className={'wardrobe-cover' + (items.length ? '' : ' is-empty')} aria-labelledby="wardrobe-title">
+    {!items.length ? <section className="wardrobe-cover" aria-labelledby="wardrobe-title">
       <div className="wardrobe-intro">
+        <p className="eyebrow"><Spark size={15}/> MY WARDROBE</p>
         <h1 id="wardrobe-title">我的衣橱</h1>
-        {items.length ? <p className="wardrobe-counts" aria-label="衣橱数量"><span><b>{owned}</b> 已有单品</span><span><b>{considering}</b> 想买的</span><span><b>{avatars}</b> 形象照</span></p> :
-          <p>从一件衣服或一张自己的照片开始。</p>}
-        <div className="cover-actions">{items.length ?
-          <button type="button" className="button primary" onClick={toFitting}>进入试穿间 <Icon name="arrow" size={17}/></button> : <>
-            <button type="button" className="button primary" onClick={() => setUpload('garment')}><Icon name="plus" size={17}/>添加照片</button>
-            <button type="button" className="text-button" onClick={() => setUpload('avatar')}>添加形象照</button>
-          </>}</div>
+        <p>拍下衣服，或存入一张购物截图。<br/>加上自己的形象照，就能去试穿间搭配。</p>
+        <div className="cover-actions">
+          <button type="button" className="button primary" onClick={() => setUpload('garment')}><Icon name="plus"/>添加照片</button>
+          <button type="button" className="button secondary" onClick={() => setUpload('avatar')}><Icon name="camera"/>添加形象照</button>
+        </div>
       </div>
-      <figure className="wardrobe-photo"><img src={portraitPhoto} alt="格纹西装与长靴的穿搭示例" width="1050" height="1575" fetchPriority="high"/><figcaption>穿搭示例</figcaption></figure>
-    </section>
-    {items.length > 0 && <section className="wardrobe-list" aria-labelledby="library-title">
-      <div className="section-title"><h2 id="library-title">衣橱清单</h2><button className="button secondary" onClick={() => setUpload(group === 'avatar' ? 'avatar' : 'garment')}><Icon name="plus" size={16}/>添加照片</button></div>
+      <div className="closet-art" aria-hidden="true"><div className="print"><img src={closetPhoto} alt=""/><span>My closet</span></div><img className="portrait-print" src={flatLay} alt=""/><Spark size={44}/></div>
+    </section> : <section className="wardrobe-list" aria-labelledby="library-title">
+      <div className="page-heading"><h1 id="library-title">我的衣橱 <i lang="en" aria-hidden="true">Wardrobe</i></h1>
+        <div className="cover-actions"><button type="button" className="button secondary to-fit" onClick={toFitting}>进入试穿间 <Icon name="arrow" size={17}/></button>
+          <button className="button primary" onClick={() => setUpload(group === 'avatar' ? 'avatar' : 'garment')}><Icon name="plus" size={17}/>添加照片</button></div>
+      </div>
       <div className="library-filter"><div className="source-tabs" role="group" aria-label="按来源筛选">{(['all','owned','considering','avatar'] as const).map(value =>
-        <button key={value} aria-pressed={group === value} onClick={() => { setGroup(value); if (value === 'avatar') setCategory(''); }}>{value === 'all' ? '全部' : value === 'avatar' ? '形象照' : sourceNames[value]}</button>)}</div>
+        <button key={value} aria-pressed={group === value} onClick={() => { setGroup(value); if (value === 'avatar') setCategory(''); }}>{value === 'all' ? '全部' : value === 'avatar' ? '形象照' : sourceNames[value]}<span aria-hidden="true">{counts[value]}</span></button>)}</div>
         <div className="library-search">{group !== 'avatar' && <select aria-label="按品类筛选" value={category} onChange={e => setCategory(e.target.value)}><option value="">全部品类</option>{categories.map(value => <option key={value}>{value}</option>)}</select>}
-          <input type="search" aria-label="搜索衣橱" placeholder="搜索名称、颜色、标签" value={search} onChange={e => setSearch(e.target.value)}/></div>
+          <label><Icon name="search"/><input type="search" aria-label="搜索衣橱" placeholder="搜索名称、颜色、标签" value={search} onChange={e => setSearch(e.target.value)}/></label></div>
       </div>
       {!result.length ? <Empty title="没有找到符合条件的照片"><button className="text-button" onClick={() => {setGroup('all'); setCategory(''); setSearch('');}}>清除筛选</button></Empty> :
         <div className="asset-grid">{result.map(item => <article key={item.id} className="asset-card">
-          <button type="button" className="asset-picture" aria-label={'编辑' + item.name} onClick={() => setEdit(item)}><Photo src={libraryImage(item)} alt={item.name}/><span className="asset-edit"><Icon name="edit" size={15}/></span></button>
-          <div className="asset-content"><small>{item.kind === 'avatar' ? '形象照' : sourceNames[item.source || 'owned']}</small><h3>{item.name}</h3><p className="muted">{[item.category,item.color,item.season].filter(Boolean).join(' · ')}</p><Tags tags={item.tags}/></div>
+          <button type="button" className="asset-picture" aria-label={'编辑' + item.name} onClick={() => setEdit(item)}><Photo src={libraryImage(item)} alt={item.name}/>
+            <span className="type-label">{item.kind === 'avatar' ? '形象照' : sourceNames[item.source || 'owned']}</span><span className="asset-edit"><Icon name="edit" size={15}/></span></button>
+          <div className="asset-content"><h3>{item.name}</h3><p className="muted">{[item.category,item.color,item.season].filter(Boolean).join(' · ')}</p><Tags tags={item.tags}/></div>
         </article>)}</div>}
     </section>}
     {upload && <Upload initial={upload} source={group === 'considering' ? 'considering' : 'owned'} close={() => setUpload(null)} reload={reload} saved={message => { setCategory(''); setSearch(''); setGroup('all'); finish(message); }}/>}

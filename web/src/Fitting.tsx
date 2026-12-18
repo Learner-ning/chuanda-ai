@@ -169,7 +169,7 @@ function FittingEditor({ items, initial, toLibrary, onSaved }: FittingProps) {
     });
   }
   return <section className="fit-room" aria-labelledby="fit-title">
-    <div className="page-heading"><h1 id="fit-title">试穿间</h1>
+    <div className="page-heading"><h1 id="fit-title">试穿间 <i lang="en" aria-hidden="true">Fitting room</i></h1>
       {avatar && firstClothingSlot && <button type="button" className="button primary" disabled={Boolean(problem)} aria-describedby={problem ? 'fit-hint' : undefined} onClick={() => setSaving(true)}><Icon name="stack" size={17}/>保存搭配</button>}
     </div>
     <div className="fit-workspace">
@@ -179,7 +179,7 @@ function FittingEditor({ items, initial, toLibrary, onSaved }: FittingProps) {
         <p>{!avatar && !firstClothingSlot ? '在衣橱添加一张形象照和一件衣物，即可开始搭配。' : !avatar ? '到衣橱添加自己的照片，和衣物一起预览。' : '衣服照片和购物截图都可以用来搭配。'}</p>
         <button className="button primary" onClick={toLibrary}><Icon name="plus" size={16}/>去衣橱添加</button>
       </div> : <div className="fit-controls">
-        <div className="fit-control-heading"><h2>选择素材</h2><button className="text-button fit-link" onClick={toLibrary}>管理素材 <Icon name="arrow" size={15}/></button></div>
+        <div className="fit-control-heading"><h2>选择单品与形象照</h2><button className="text-button fit-link" onClick={toLibrary}>管理素材 <Icon name="arrow" size={15}/></button></div>
         <div className="fit-slot-bar"><div className="source-tabs" role="group" aria-label="素材位置">{slots.map(value =>
           <button type="button" key={value} aria-pressed={slot === value} onClick={() => setSlot(value)}>{slotNames[value]}</button>)}</div>
           {selection[slot] && <button type="button" className="text-button fit-clear" onClick={() => choose('')}>移除{slotNames[slot]}</button>}
@@ -189,7 +189,7 @@ function FittingEditor({ items, initial, toLibrary, onSaved }: FittingProps) {
             <span className="option-image"><Photo src={libraryImage(item)} alt=""/>{item.id === selection[slot] && <span className="option-check"><Icon name="check" size={13}/></span>}</span>
             <span className="option-name">{item.name}</span>
           </button>)}</div> : <p className="fit-hint">暂无可选的{slotNames[slot]}。<button className="text-button" onClick={toLibrary}>去衣橱添加</button></p>}
-        <fieldset className="fit-poses"><legend>姿势示意</legend><div>{poses.map(pose => <button type="button" key={pose} aria-pressed={selection.pose === pose} onClick={() => setSelection(previous => ({ ...previous, pose }))}>{pose}</button>)}</div></fieldset>
+        <fieldset className="fit-poses"><legend>姿势示意</legend><div>{poses.map(pose => <button type="button" key={pose} aria-pressed={selection.pose === pose} onClick={() => setSelection(previous => ({ ...previous, pose }))}><PoseStudy pose={pose}/>{pose}</button>)}</div></fieldset>
         {problem && <p id="fit-hint" className="fit-hint" role="status">{problem}</p>}
       </div>}
     </div>
@@ -210,7 +210,7 @@ export function SavedLooks({ items, onReuse, toFitting }: { items: LibraryItem[]
   const [removing, setRemoving] = useState<Recipe | null>(null);
   const index = useMemo(() => new Map(items.map(item => [item.id, item])), [items]);
   return <section aria-labelledby="fit-saved-title" className="fit-archive">
-    <div className="page-heading"><h1 id="fit-saved-title">我的搭配</h1>
+    <div className="page-heading"><h1 id="fit-saved-title">我的搭配 <i lang="en" aria-hidden="true">My looks</i></h1>
       {saved.items.length > 0 && <button type="button" className="button primary" onClick={toFitting}><Icon name="plus" size={16} />新建搭配</button>}
     </div>
     {saved.loading && <Loading text="正在读取搭配…" />}
@@ -219,11 +219,11 @@ export function SavedLooks({ items, onReuse, toFitting }: { items: LibraryItem[]
       <img src={fabric} alt="" width="580" height="387"/>
       <div className="fit-setup"><h2>还没有保存的搭配</h2><p>在试穿间挑好衣服，就能把组合收在这里。</p><button type="button" className="button primary" onClick={toFitting}>去试穿间 <Icon name="arrow" size={16}/></button></div>
     </div>}
-    <div className="fit-saved-grid">{saved.items.map(recipe => {
+    <div className="fit-saved-grid">{saved.items.map((recipe, i) => {
       const problem = selectionProblem(recipe, index);
       return <article className="fit-saved-card" key={recipe.id}>
         <LookBoard selection={recipe} index={index} />
-        <div className="fit-saved-content"><h3>{recipe.title}</h3>
+        <div className="fit-saved-content"><span lang="en" className="eyebrow">LOOK {String(i+1).padStart(2, '0')}</span><h3>{recipe.title}</h3>
           {problem && <p className="fit-warning">{problem}</p>}
           <div className="fit-saved-actions"><button className="text-button fit-link" onClick={() => onReuse(recipe)}>{problem ? '补全搭配' : '复用搭配'} <Icon name="arrow" size={15} /></button><button className="text-button" onClick={() => setRemoving(recipe)}>删除</button></div>
         </div>

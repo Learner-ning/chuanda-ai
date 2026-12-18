@@ -1,12 +1,12 @@
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { libraryUrl, useList, type LibraryItem } from './api';
 import { Empty, Failure, Footer, Header, Icon, Loading } from './ui';
 import { Library } from './Library';
 import { Fitting, SavedLooks, type Recipe } from './Fitting';
 import { Jobs } from './Generate';
 import { Outfits } from './Outfits';
-
-const Showcase = lazy(() => import('./Showcase').then(module => ({ default: module.Showcase })));
+import { Showcase } from './Showcase';
+import './studio.css';
 
 const tabs = [
   { id: 'library', label: '衣橱', icon: 'hanger' },
@@ -32,7 +32,7 @@ export default function Studio() {
   const library = useList<LibraryItem>(denied ? null : libraryUrl);
   useEffect(() => {
     const deny = () => { setDenied(true); setNotice(''); };
-    const navigate = () => { setPanel(readPanel()); setNotice(''); };
+    const navigate = () => { setPanel(readPanel()); setNotice(''); window.scrollTo(0, 0); };
     window.addEventListener('studio-access-denied', deny);
     window.addEventListener('hashchange', navigate);
     return () => {
@@ -42,8 +42,8 @@ export default function Studio() {
   }, []);
   useEffect(() => {
     const title = { library: '我的衣橱', fitting: '试穿间', looks: '我的搭配', outfits: '过往作品', jobs: '生成记录' }[panel];
-    document.title = `${title} · 橱窗吧`;
-  }, [panel]);
+    document.title = `${denied ? '穿搭橱窗' : title} · 橱窗吧`;
+  }, [panel, denied]);
   function select(next: Panel, message = '') {
     if (next !== panel) {
       window.history.pushState(null, '', '#' + next);
@@ -53,10 +53,7 @@ export default function Studio() {
     setNotice(message);
   }
   const unconfigured = !library.ready && /尚未配置/.test(library.error);
-  if (denied && !library.ready) {
-    document.title = '穿搭橱窗 · 橱窗吧';
-    return <><Header studio={false}/><Suspense fallback={<main id="main" className="container"><Loading text="正在打开橱窗…"/></main>}><Showcase/></Suspense><Footer/></>;
-  }
+  if (denied) return <Showcase/>;
   return <div className="studio-shell">
     <Header studio>{library.ready && <nav className="panel-nav" aria-label="个人衣橱">
       {tabs.map(tab => <a key={tab.id} href={'#' + tab.id} aria-current={panel === tab.id ? 'page' : undefined} onClick={event => {
@@ -77,7 +74,7 @@ export default function Studio() {
             {panel === 'jobs' && <Jobs notify={setNotice}/>}
             {panel === 'outfits' && <Outfits notify={setNotice}/>}
           </div>
-          <div className="archive-links"><a href="/showcase">查看橱窗 <Icon name="outside" size={13}/></a><a href="#outfits">过往生成作品</a><a href="#jobs">生成记录</a></div>
+          <div className="archive-links"><span><Icon name="lock" size={14}/>个人空间</span><a href="#outfits">过往生成作品</a><a href="#jobs">生成记录</a></div>
         </>}
       </>}
     </main><Footer/>
