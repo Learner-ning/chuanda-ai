@@ -10,7 +10,10 @@ function secure(request, response) {
   result.headers.set('Referrer-Policy', 'same-origin');
   result.headers.set('X-Frame-Options', 'DENY');
   if (!new URL(request.url).pathname.startsWith('/assets/')) result.headers.set('Cache-Control', 'private, no-store');
-  result.headers.set('Content-Security-Policy', csp);
+  // Only the local fitting room can contact the optional loopback companion.
+  const fitting = /^\/try\/?$/.test(new URL(request.url).pathname);
+  result.headers.set('Content-Security-Policy', fitting
+    ? csp.replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:48763") : csp);
   return result;
 }
 
@@ -56,7 +59,7 @@ async function dispatch(request, env, url) {
     if (match) return presets(request, env.DB, owner, match[1]);
   }
   if (path.startsWith('/api/')) return handleBusiness(request, env, owner);
-  if ((path === '/' || /^\/showcase\/?$/.test(path) || studio || path.startsWith('/assets/') || path === '/favicon.svg') && ['GET', 'HEAD'].includes(request.method)) {
+  if ((path === '/' || /^\/(showcase|try)\/?$/.test(path) || studio || path.startsWith('/assets/') || path === '/favicon.svg') && ['GET', 'HEAD'].includes(request.method)) {
     return env.ASSETS.fetch(request);
   }
   return new Response(null, { status: 404 });

@@ -34,13 +34,14 @@ export function Spark({ size = 22 }: { size?: number }) {
 export function Brand() {
   return <a className="brand" href="/" aria-label="橱窗吧首页"><span lang="en">Vitrine<Spark size={13}/></span><b>橱窗吧</b></a>;
 }
-export function Header({ studio, children, onSearch }: { studio?: boolean; children?: ReactNode; onSearch?: () => void }) {
+export function Header({ studio, guest, children, onSearch }: { studio?: boolean; guest?: boolean; children?: ReactNode; onSearch?: () => void }) {
   return <header className="site-header"><div className="container header-row">
     <Brand/>{children}
-    <div className="header-actions">{studio
+    <div className="header-actions">{guest
+      ? <a className="button secondary" href="/studio"><Icon name="lock" size={16}/>登录云端衣橱</a> : studio
       ? <a className="button secondary" href="/showcase">查看橱窗 <Icon name="outside" size={16}/></a>
       : <><button className="icon-button" aria-label="搜索穿搭" onClick={onSearch}><Icon name="search" size={22}/></button>
-        <a className="button primary wardrobe-link" href="/studio"><Icon name="hanger" size={21}/>我的衣橱</a></>}
+        <a className="button primary wardrobe-link" href="/try" title="免登录，上传人物和衣服开始试穿"><Icon name="hanger" size={21}/>我的衣橱</a></>}
     </div>
   </div></header>;
 }

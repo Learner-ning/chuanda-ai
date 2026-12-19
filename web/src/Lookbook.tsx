@@ -39,7 +39,8 @@ export function Lookbook({ open }: { open: (look: Editorial) => void }) {
         <p className="issue-label"><Spark size={16}/> 本期精选 <span/> VOL. {num(page + 1)}</p>
         <h1><span className="sr-only">穿搭橱窗</span><span aria-hidden="true" lang="en" className="cover-word">Lookbook<svg viewBox="0 0 250 24" fill="none" preserveAspectRatio="none"><path d="M4 21C69 6 157 1 245 5M51 23Q137 8 216 10" stroke="currentColor" strokeLinecap="round" strokeWidth="3"/></svg></span></h1>
         <div key={page} className="issue-summary" aria-live="polite"><h2>{issue.look.title}</h2><p>{issue.line}</p></div>
-        <button className="button primary cover-action" onClick={() => open(issue.look)}>查看搭配 <Icon name="next" size={19}/></button>
+        <div className="cover-buttons"><button className="button primary cover-action" onClick={() => open(issue.look)}>查看搭配 <Icon name="next" size={19}/></button>
+          <a className="button secondary cover-action" href="/try"><Icon name="hanger" size={19}/>上传试衣</a></div>
       </div>
       <button className="artwork" onClick={() => open(issue.look)} aria-label={`查看${issue.look.title}详情`}><Collage key={page} issue={issue}/></button>
       <div className="issue-controls">
