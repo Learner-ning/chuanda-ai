@@ -2,7 +2,7 @@ const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_EDGE = 1280;
 export const uploadTypes = 'image/jpeg,image/png,image/webp';
 
-export async function compressImage(file: File, preserveAlpha = false): Promise<File> {
+export async function compressImage(file: File, preserveAlpha = false, maxEdge = MAX_EDGE): Promise<File> {
   if (!uploadTypes.split(',').includes(file.type.toLowerCase())) throw new Error('请选择 JPEG、PNG 或 WebP 图片。');
   if (file.size > 32 * 1024 * 1024) throw new Error('照片超过 32 MB，请先缩小或裁剪后再试。');
   const url = URL.createObjectURL(file);
@@ -11,7 +11,7 @@ export async function compressImage(file: File, preserveAlpha = false): Promise<
   try {
     img.src = url;
     try { await img.decode(); } catch { throw new Error('这张图片无法解码，请重新选择。'); }
-    const ratio = Math.min(1, MAX_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
+    const ratio = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
     let width = Math.max(1, Math.round(img.naturalWidth * ratio));
     let height = Math.max(1, Math.round(img.naturalHeight * ratio));
     canvas = document.createElement('canvas');

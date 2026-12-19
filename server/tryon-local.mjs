@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { normalizeImage } from './images.mjs';
-import { imageProvider } from './provider.mjs';
+import { imageProvider, generationFailure } from './provider.mjs';
 
 const host = '127.0.0.1';
 const port = 48763;
@@ -71,8 +71,10 @@ export function createTryonServer({ generate, ready = async () => true, allowedO
       const bytes = Buffer.from(await output.arrayBuffer());
       res.writeHead(200, { 'Content-Type': output.type, 'Content-Length': bytes.length });
       res.end(bytes);
-    } catch {
-      json(502, { error: '生成未完成，请先检查 Magpie 的任务记录和模型额度。' });
+    } catch (error) {
+      const failure = generationFailure(error);
+      console.warn(`[tryon] ${failure.code} ${Date.now() - last}ms`);
+      json(502, { code: failure.code, error: failure.message });
     } finally { busy = false; }
   });
   return server;

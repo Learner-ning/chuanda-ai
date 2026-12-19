@@ -5,7 +5,7 @@ import jpeg from 'jpeg-js';
 import worker from '../worker.mjs';
 import { createTryonServer, listenOrReuse } from '../server/tryon-local.mjs';
 import { createServer } from 'node:http';
-import { imageProvider } from '../server/provider.mjs';
+import { imageProvider, generationFailure } from '../server/provider.mjs';
 
 const origin = 'https://chuanda.dpdns.org';
 const headers = { Origin: origin, 'X-Vitrine-Tryon': '1' };
@@ -111,4 +111,36 @@ test('Magpie readiness is non-generating and the try-on prompt preserves the per
   assert.match(invocations[0].prompt,/连衣裙/);
   assert.match(invocations[0].prompt,/身材比例/);
   assert.equal(invocations[0].reference_images.length,2);
+});
+
+test('an upstream EOF on a pending local edit is safe to show and never submits another edit', async t => {
+  const calls = [];
+  const model = imageProvider({LOCAL_STUDIO:'1', MAGPIE_BASE_URL:'http://127.0.0.1:3425', MAGPIE_MODEL:'codex/gpt-image-2'}, async (_url, options) => {
+    const {id,method,params} = JSON.parse(options.body);
+    if (method !== 'tools/call') return Response.json({id,result:{protocolVersion:'2025-03-26'}});
+    calls.push(params);
+    if (params.name === 'generate_image') return Response.json({id,result:{_meta:{'usemagpie.ai/pending':'original'}}});
+    return Response.json({id,result:{isError:true,content:[{type:'text',text:'no image: Post "https://private.example/secret": EOF'}]}});
+  });
+  const call = await start(t,{generate: ({avatar,garment,category}) => model.generate({avatar,garment,tryOnCategory:category})});
+  const response = await call('/tryon',{method:'POST',body:payload()});
+  assert.equal(response.status,502);
+  const body = await response.json();
+  assert.equal(body.code,'upstream_disconnected');
+  assert.match(body.error,/连接中断/);
+  assert.doesNotMatch(JSON.stringify(body),/private|secret|额度/);
+  assert.deepEqual(calls.map(call=>call.name),['generate_image','generation_result']);
+  assert.equal(calls[0].arguments.n,1);
+  assert.equal(calls[0].arguments.quality,'low');
+  assert.equal(calls[0].arguments.size,'3:4');
+  assert.equal(calls[1].arguments.id,'original');
+});
+
+test('diagnostics distinguish a dropped connection from timeouts, throttling and access failures', () => {
+  for (const [reason,code] of [[new Error('fetch failed'),'upstream_disconnected'],[new DOMException('expired','TimeoutError'),'timeout'],['rate_limit_exceeded','limited'],[401,'authorization'],['unrecognized private details','generation_failed']]) {
+    const failure = generationFailure(reason);
+    assert.equal(failure.code,code);
+    assert.equal(generationFailure(failure),failure);
+    assert.doesNotMatch(failure.message,/private/);
+  }
 });

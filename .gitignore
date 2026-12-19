@@ -23,3 +23,10 @@ dist/
 *.log
 drafts/
 草稿/
+
+# Private fitting photos and local results
+/tests/*.[jJ][pP][gG]
+/tests/*.[jJ][pP][eE][gG]
+/tests/*.[pP][nN][gG]
+/tests/*.[wW][eE][bB][pP]
+/试穿结果/

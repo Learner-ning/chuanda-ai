@@ -55,6 +55,8 @@
 .try-grid .text-button:last-child { color: var(--muted); }
 .try-policy { margin-top: 38px; font-size: 13px; }
 .try-pair { margin-top: 0; }
+.try-crop { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 1.5; cursor: pointer; }
+.try-crop input { accent-color: var(--accent); width: 17px; height: 17px; flex: none; }
 .try-pair img, .try-compare img { background: var(--surface); width: 100%; object-fit: contain; border-radius: 12px; height: min(26dvh,195px); }
 .try-pair ~ p, .try-compare ~ p { margin: 10px 0; }
 .try-compare img { height: min(55dvh,520px); }
