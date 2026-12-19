@@ -6,14 +6,15 @@ import type { Display, Piece } from './closet';
 
 const companion = 'http://127.0.0.1:48763';
 const options = { credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' } as const;
-const offline = '未连接到本机试衣服务。请在这台电脑上开启 Magpie 和「启动AI试衣」，并允许浏览器连接本地网络。';
-async function check() {
+const offline = '浏览器未连到试衣服务。请在这台电脑上运行「启动AI试衣」，并在浏览器的网站权限中允许访问本地网络。';
+async function check(signal = AbortSignal.timeout(15000)) {
+  let status;
   try {
-    const response = await fetch(companion + '/health', { ...options, signal: AbortSignal.timeout(6000) });
-    const status = await response.json();
-    if (response.ok && status.service === 'vitrine-tryon' && status.ready === true) return;
-  } catch { /* No upload is attempted if the companion is absent. */ }
-  throw new Error(offline);
+    const response = await fetch(companion + '/health', { ...options, signal });
+    status = response.ok && await response.json();
+  } catch { throw new Error(offline); }
+  if (status?.service !== 'vitrine-tryon') throw new Error('本机端口正在被其他服务使用，未发送照片。');
+  if (status.ready !== true) throw new Error('试衣服务已启动，但 Magpie 图像工具尚未就绪。请打开 Magpie 后重试。');
 }
 async function jpeg(blob: Blob) {
   if (blob.type === 'image/jpeg') return blob;
@@ -22,7 +23,21 @@ async function jpeg(blob: Blob) {
 export function ComputerTryOn({ avatar, garment, close, done }: {
   avatar: Display<Piece>; garment: Display<Piece>; close: () => void; done: (image: Blob) => Promise<void>;
 }) {
-  const [connected, setConnected] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [connection, setConnection] = useState<'checking' | 'ready' | 'failed'>('checking');
+  const [problem, setProblem] = useState('');
+  const connected = connection === 'ready';
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
+    let active = true;
+    check(controller.signal).then(() => {
+      if (active) setConnection('ready');
+    }).catch(error => {
+      if (active) { setConnection('failed'); setProblem(error.message); }
+    }).finally(() => window.clearTimeout(timeout));
+    return () => { active = false; window.clearTimeout(timeout); controller.abort(); };
+  }, [attempt]);
   const [seconds, setSeconds] = useState(0);
   const action = useAction();
   useEffect(() => {
@@ -33,7 +48,11 @@ export function ComputerTryOn({ avatar, garment, close, done }: {
   }, [connected, action.busy]);
   async function send() {
     setSeconds(0);
-    await check();
+    try { await check(); } catch (error) {
+      setConnection('failed');
+      setProblem(error instanceof Error ? error.message : offline);
+      return;
+    }
     const data = new FormData();
     data.set('avatar', await jpeg(avatar.image), 'person.jpg');
     data.set('garment', await jpeg(garment.image), 'garment.jpg');
@@ -56,13 +75,14 @@ export function ComputerTryOn({ avatar, garment, close, done }: {
     <div className="try-pair"><img src={avatar.url} alt="选中的人物"/><img src={garment.url} alt={garment.category}/></div>
     {connected ? <><p>已连接这台电脑的 Magpie。确认后将把上面两张照片交给已配置的图像模型，生成一次{garment.category}试穿图，可能消耗模型额度。</p>
       <p className="muted">请使用你有权处理的照片。结果自动保存在本机，人物和服装细节可能有偏差，无法判断真实尺码。</p></> :
-      <><p>在安装了 Magpie 的电脑上，双击项目中的「启动AI试衣」，保持窗口开启，再检查连接。</p>
-      <p className="muted">检查连接不会发送照片。手机或其他设备可以直接使用手动试搭。</p></>}
-    <Failure error={action.error}/>
+      <>{connection === 'checking' && <p role="status">正在连接本机试衣服务… 如果浏览器询问，请允许访问本地网络。</p>}
+      <Failure error={problem}/><p className="muted">检查连接不会发送照片。手机或其他设备可以直接使用手动试搭。</p></>}
+    {connected && <Failure error={action.error}/>}
     <div className="actions"><button className="button secondary" disabled={action.busy} onClick={close}>返回</button>
-      <button className="button primary" disabled={action.busy} onClick={() => void action.run(connected ? send : async () => { await check(); setConnected(true); })}>
-        <Spark size={16}/>{connected ? action.busy ? `生成中 · ${seconds} 秒` : '确认发送并生成' : action.busy ? '正在连接…' : '检查连接'}
-      </button>
+      {connected && <button className="button primary" disabled={action.busy} onClick={() => void action.run(send)}>
+        <Spark size={16}/>{action.busy ? `生成中 · ${seconds} 秒` : '确认发送并生成'}
+      </button>}
+      {connection === 'failed' && <button className="button primary" onClick={() => { setProblem(''); setConnection('checking'); setAttempt(n => n+1); }}>重新连接</button>}
     </div>
   </Dialog>;
 }

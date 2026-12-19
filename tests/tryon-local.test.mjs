@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import jpeg from 'jpeg-js';
 import worker from '../worker.mjs';
-import { createTryonServer } from '../server/tryon-local.mjs';
+import { createTryonServer, listenOrReuse } from '../server/tryon-local.mjs';
+import { createServer } from 'node:http';
 import { imageProvider } from '../server/provider.mjs';
 
 const origin = 'https://chuanda.dpdns.org';
@@ -23,6 +24,26 @@ async function start(t, options) {
   const base = `http://127.0.0.1:${server.address().port}`;
   return (path, init = {}) => fetch(base + path, { headers, ...init });
 }
+
+test('launch twice reuses the same companion and detects an unavailable model without generating', async t => {
+  let available = true;
+  const first = createTryonServer({ ready: async () => available });
+  t.after(() => first.close());
+  assert.equal(await listenOrReuse(first, 0), 'started');
+  const port = first.address().port;
+  assert.equal(await listenOrReuse(createTryonServer({}), port), 'running');
+  available = false;
+  assert.equal(await listenOrReuse(createTryonServer({}), port), 'offline');
+  assert.ok(first.listening);
+});
+
+test('launch refuses an unrelated listener and leaves it alone', async t => {
+  const other = createServer((req, res) => res.end('{"ready":true}')).listen(0, '127.0.0.1');
+  await once(other, 'listening');
+  t.after(() => other.close());
+  await assert.rejects(listenOrReuse(createTryonServer({}), other.address().port), /Unknown listener/);
+  assert.ok(other.listening);
+});
 
 test('guest route is public, read-only and has a scoped companion exception', async () => {
   const env = { ASSETS: { fetch: async () => new Response('shell') } };

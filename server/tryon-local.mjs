@@ -1,4 +1,6 @@
 import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -76,6 +78,25 @@ export function createTryonServer({ generate, ready = async () => true, allowedO
   return server;
 }
 
+export async function listenOrReuse(server, listenPort = port) {
+  try {
+    server.listen(listenPort, host);
+    await once(server, 'listening');
+    return 'started';
+  } catch (error) {
+    if (error.code !== 'EADDRINUSE') throw error;
+  }
+  // Another process may own the port. Never stop it or send it a photo.
+  const response = await fetch(`http://${host}:${listenPort}/health`, {
+    headers: { Origin: origin }, redirect: 'error', signal: AbortSignal.timeout(6500),
+  });
+  const status = response.ok && await response.json();
+  if (status.service !== 'vitrine-tryon' || typeof status.ready !== 'boolean') {
+    throw new Error('Unknown listener');
+  }
+  return status.ready ? 'running' : 'offline';
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const config = { MAGPIE_BASE_URL: 'http://127.0.0.1:3425', MAGPIE_MODEL: 'codex/gpt-image-2', LOCAL_STUDIO: '1' };
   try {
@@ -85,9 +106,22 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (!['127.0.0.1','localhost'].includes(new URL(config.MAGPIE_BASE_URL).hostname)) throw new Error('试衣服务仅连接本机 Magpie。');
   const provider = imageProvider(config);
   const server = createTryonServer({ ready: () => provider.ready(), generate: ({ avatar, garment, category }) => provider.generate({ avatar, garment, tryOnCategory: category }) });
-  server.on('error', error => {
-    console.error(error.code === 'EADDRINUSE' ? '试衣端口已占用。如果服务已开启，请回到网页检查连接。' : '本机试衣服务启动失败。');
+  try {
+    const state = await listenOrReuse(server);
+    const page = `${origin}/try`;
+    if (state === 'started') console.log('试衣服务已启动。请保持此窗口开启，按 Ctrl+C 停止。');
+    else console.log('已找到正在运行的试衣服务，可以直接使用。');
+    if (state === 'offline') console.warn('请先开启 Magpie，再回到试衣间重新连接。');
+    console.log(`试衣间 ${page}`);
+    if (process.argv.includes('--open') && process.platform === 'win32') {
+      const opened = spawnSync('cmd.exe', ['/d', '/c', 'start', page], { stdio: 'inherit', windowsHide: true });
+      if (opened.status !== 0) {
+        console.error(`无法自动打开浏览器，请手动访问 ${page}`);
+        process.exitCode = 1;
+      }
+    }
+  } catch {
+    console.error(`未能在本机端口 ${port} 启动或识别试衣服务。请检查端口占用，其他程序没有被关闭。`);
     process.exitCode = 1;
-  });
-  server.listen(port, host, () => console.log(`本机试衣服务已启动。请打开 ${origin}/try ，保持本窗口运行。按 Ctrl+C 关闭。`));
+  }
 }

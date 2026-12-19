@@ -2,5 +2,5 @@
 setlocal
 chcp 65001 >nul
 cd /d "%~dp0"
-node server\tryon-local.mjs
+node server\tryon-local.mjs --open
 if errorlevel 1 pause
