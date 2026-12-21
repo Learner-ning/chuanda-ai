@@ -45,12 +45,12 @@ test('launch refuses an unrelated listener and leaves it alone', async t => {
   assert.ok(other.listening);
 });
 
-test('guest route is public, read-only and has a scoped companion exception', async () => {
+test('guest page is public, read-only and permits same-origin connections only', async () => {
   const env = { ASSETS: { fetch: async () => new Response('shell') } };
   for (const path of ['/', '/showcase', '/try', '/try/']) {
     const result = await worker.fetch(new Request(origin + path), env);
     assert.equal(await result.text(), 'shell');
-    assert.equal(result.headers.get('Content-Security-Policy').includes('127.0.0.1:48763'), path.startsWith('/try'));
+    assert.match(result.headers.get('Content-Security-Policy'), /connect-src 'self';/);
   }
   assert.equal((await worker.fetch(new Request(origin + '/try', {method:'POST'}), env)).status, 404);
   assert.equal((await worker.fetch(new Request(origin + '/api/admin/library'), env)).status, 503);

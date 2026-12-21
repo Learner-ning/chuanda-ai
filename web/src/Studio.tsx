@@ -42,7 +42,7 @@ export default function Studio() {
   }, []);
   useEffect(() => {
     const title = { library: '我的衣橱', fitting: '试穿间', looks: '我的搭配', outfits: '过往作品', jobs: '生成记录' }[panel];
-    document.title = `${denied ? '穿搭橱窗' : title} · 橱窗吧`;
+    if (!denied) document.title = `衣帽间 · ${title}`;
   }, [panel, denied]);
   function select(next: Panel, message = '') {
     if (next !== panel) {

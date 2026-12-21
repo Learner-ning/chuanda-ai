@@ -36,7 +36,7 @@ export async function discard(bucket, keys) {
   try { await bucket.delete(retired); } catch { /* The scheduled sweep retries. */ }
 }
 
-async function readBody(request, limit) {
+export async function readBody(request, limit) {
   const length = request.headers.get('Content-Length');
   if (length !== null && Number(length) > limit) throw fail(413, '请求体过大');
   if (!request.body) throw fail(400, '请求体为空');
@@ -72,10 +72,10 @@ export async function jsonBody(request) {
   } catch { throw fail(400, '需要有效的 JSON 对象'); }
 }
 
-export async function uploadForm(request) {
+export async function uploadForm(request, maxBytes = 2 * MiB) {
   const type = request.headers.get('Content-Type');
   if (type?.split(';')[0].trim().toLowerCase() !== 'multipart/form-data') throw fail(415, '需要 multipart/form-data');
-  const bytes = await readBody(request, 2 * MiB + 64 * 1024);
+  const bytes = await readBody(request, maxBytes + 64 * 1024);
   try { return await new Response(bytes, { headers: { 'Content-Type': type } }).formData(); }
   catch { throw fail(400, '上传表单不完整'); }
 }

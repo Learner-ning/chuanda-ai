@@ -13,7 +13,7 @@ const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const studioLink = /^#(library|create|fitting|looks|outfits|jobs)$/.test(location.hash);
 const personal = path === '/studio' || (path === '/' && (local || studioLink));
 const showcase = path === '/showcase' || path === '/';
-document.title = `${path === '/try' ? '我的试衣间' : personal ? '我的衣橱' : showcase ? '穿搭橱窗' : '页面未找到'} · 橱窗吧`;
+document.title = `衣帽间 · ${path === '/try' ? '我的试衣间' : personal ? '我的衣橱' : showcase ? 'AI 穿搭灵感' : '页面未找到'}`;
 
 function App() {
   return <div id="top">

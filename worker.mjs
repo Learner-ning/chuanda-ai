@@ -1,6 +1,7 @@
 import { adminIdentity } from './server/auth.mjs';
 import { consumeJobs, handleBusiness, maintain } from './server/business.mjs';
 import { presets } from './server/presets.mjs';
+import { tryOn, tryOnArchive } from './server/tryon.mjs';
 
 const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; font-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
@@ -10,10 +11,7 @@ function secure(request, response) {
   result.headers.set('Referrer-Policy', 'same-origin');
   result.headers.set('X-Frame-Options', 'DENY');
   if (!new URL(request.url).pathname.startsWith('/assets/')) result.headers.set('Cache-Control', 'private, no-store');
-  // Only the local fitting room can contact the optional loopback companion.
-  const fitting = /^\/try\/?$/.test(new URL(request.url).pathname);
-  result.headers.set('Content-Security-Policy', fitting
-    ? csp.replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:48763") : csp);
+  result.headers.set('Content-Security-Policy', csp);
   return result;
 }
 
@@ -36,6 +34,7 @@ async function route(request, env) {
 
 async function dispatch(request, env, url) {
   const { pathname: path } = url;
+  if (path === '/api/tryon') return tryOn(request, env);
   const admin = /^\/api\/admin(?:\/|$)/.test(path);
   const studio = /^\/studio(?:\/|$)/.test(path);
   let owner = null;
@@ -55,6 +54,8 @@ async function dispatch(request, env, url) {
     }
   }
   if (admin) {
+    const archive = /^\/api\/admin\/tryon(?:\/([a-f0-9-]{36}))?$/.exec(path);
+    if (archive) return tryOnArchive(request, env, archive[1]);
     const match = /^\/api\/admin\/presets(?:\/([^/]+))?$/.exec(path);
     if (match) return presets(request, env.DB, owner, match[1]);
   }

@@ -1,5 +1,5 @@
 import React, { useState, type FormEvent } from 'react';
-import { jsonBody, outfitsUrl, request, rowUrl, splitTags, useAction, useList, type Outfit } from './api';
+import { jsonBody, outfitsUrl, request, rowUrl, splitTags, tryOnModelName, tryOnUrl, useAction, useList, type Outfit } from './api';
 import { Confirm, Dialog, Empty, Failure, Icon, Loading, Photo, Tags } from './ui';
 
 type Operation = 'preview' | 'edit' | 'publication' | 'delete';
@@ -27,7 +27,40 @@ function OutfitAction({item, operation, close, done}: {item:Outfit;operation:Ope
     await request(url,remove ? {method:'DELETE'} : jsonBody('PATCH',{published:!item.published})); done(`作品已${label}。`);
   })}/>;
 }
+type PrivateResult = { id: string; model: string; createdAt: number; duration: number; cost: number };
+function PrivateTryOns({notify}: {notify:(text:string)=>void}) {
+  const data = useList<PrivateResult>(tryOnUrl);
+  const [preview, setPreview] = useState<PrivateResult | null>(null);
+  const [remove, setRemove] = useState<PrivateResult | null>(null);
+  const action = useAction();
+  const name = (item: PrivateResult) => tryOnModelName(item.model);
+  if (data.error) return <Failure error={data.error} retry={data.reload}/>;
+  if (!data.items.length) return null;
+  return <section aria-label="云端试穿作品">
+    <div className="section-title"><div><h2>云端试穿</h2><p className="muted">仅站主可见，包含使用本站口令生成的试穿图。</p></div>
+      <button className="button secondary" onClick={data.reload} disabled={data.loading}><Icon name="refresh"/>刷新</button></div>
+    <div className="asset-grid">{data.items.map(item => <article className="asset-card" key={item.id}>
+      <button className="asset-picture preview-button" aria-label={`查看试穿图，${name(item)}`} onClick={() => setPreview(item)}>
+        <Photo src={rowUrl(tryOnUrl, item.id)} alt={name(item)}/><span className="type-label">仅站主可见</span>
+      </button>
+      <div className="asset-content"><h3>{name(item)}</h3><p className="muted">{new Date(item.createdAt).toLocaleString('zh-CN')}</p>
+        <p className="muted">{(item.duration / 1000).toFixed(1)} 秒 · 预估 ${item.cost.toFixed(4)}</p>
+        <div className="card-actions"><a className="text-button" href={rowUrl(tryOnUrl, item.id)} download>下载</a>
+          <button className="text-button danger" onClick={() => setRemove(item)}>删除</button></div></div>
+    </article>)}</div>
+    {preview && <Dialog title={name(preview)} onClose={() => setPreview(null)} wide><div className="lightbox-image"><Photo src={rowUrl(tryOnUrl, preview.id)} alt="云端试穿图" eager/></div></Dialog>}
+    {remove && <Confirm title="删除云端试穿图？" detail="将删除这张云端图片，保留费用记录。各设备上已保存的本机副本不受影响。" actionLabel="确认删除" busy={action.busy} error={action.error} onClose={() => setRemove(null)} onConfirm={() => void action.run(async () => {
+      await request(rowUrl(tryOnUrl, remove.id), { method: 'DELETE' });
+      setRemove(null); data.reload(); notify('已删除云端试穿图。');
+    })}/>}
+  </section>;
+}
+
 export function Outfits({notify}: {notify:(text:string)=>void}) {
+  return <><PrivateTryOns notify={notify}/><PublishedOutfits notify={notify}/></>;
+}
+
+function PublishedOutfits({notify}: {notify:(text:string)=>void}) {
   const data = useList<Outfit>(outfitsUrl);
   const [filter,setFilter] = useState('全部');
   const [action,setAction] = useState<{item:Outfit;operation:Operation}|null>(null);

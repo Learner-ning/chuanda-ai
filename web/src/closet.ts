@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { compressImage } from './compress';
+import { newId } from './uuid';
 import type { Kind } from './api';
 
 export const categories = ['上装', '下装', '连衣裙'] as const;
 export type Category = typeof categories[number];
+export const aiCategories = [...categories, '鞋子'] as const;
+export type Reference = { id: string; category: typeof aiCategories[number] };
+export type Generation = {
+  mode: 'mock' | 'live'; model: string; tier: 'standard' | 'quality';
+  durationMs?: number; costUsd?: number; references: Reference[];
+};
 export type Piece = { id: string; created: number; kind: Kind; name: string; category: Category; owned: boolean; image: Blob };
-export type Snapshot = { id: string; created: number; kind: 'look'; name: string; avatarId: string; garmentId: string; method: 'ai' | 'manual'; image: Blob };
+// Keep the original primary garment ID so v1 snapshots still work without a database migration.
+export type Snapshot = { id: string; created: number; kind: 'look'; name: string; avatarId: string; garmentId: string; method: 'ai' | 'manual'; image: Blob; generation?: Generation };
 export type RecordImage = Piece | Snapshot;
 export type Display<T extends RecordImage> = T & { url: string };
 
@@ -36,9 +44,9 @@ async function transact<T>(mode: IDBTransactionMode, request: (store: IDBObjectS
 }
 
 export async function makePiece(file: File, kind: Kind, category: Category): Promise<Piece> {
-  const image = await compressImage(file, kind === 'garment');
+  const image = await compressImage(file, kind === 'garment', 1536);
   const name = file.name.replace(/\.[^.]+$/, '').trim().slice(0, 80) || (kind === 'avatar' ? '我的照片' : category);
-  return { id: crypto.randomUUID(), kind, name, created: Date.now(), category, owned: false, image };
+  return { id: newId(), kind, name, created: Date.now(), category, owned: false, image };
 }
 export function useCloset() {
   const [items, setItems] = useState<Display<RecordImage>[]>([]);

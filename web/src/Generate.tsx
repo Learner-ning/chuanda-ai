@@ -3,19 +3,23 @@ import { jobsUrl, jsonBody, presetsUrl, request, rowUrl, splitTags, useAction, u
 import { Confirm, Empty, Failure, Icon, Loading, Photo } from './ui';
 import { kindName, libraryImage } from './Library';
 import { Presets, presetNames } from './Presets';
+import { tryOnModelName, tryOnUrl } from './api';
+import { newId } from './uuid';
 
 const statusNames: Record<string,string> = { queued:'排队中', pending:'待处理', running:'生成中', processing:'生成中', succeeded:'已完成', completed:'已完成', failed:'失败', cancelled:'已取消', canceled:'已取消' };
 const isActive = (status: string) => ['queued','pending','running','processing'].includes(status);
 const receipts = new Map<string,string>();
 async function idempotencyReceipt(payload: string) {
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
-  const slot = 'vitrine:job:' + Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,'0')).join('');
-  let key = receipts.get(slot);
-  try { key ||= sessionStorage.getItem(slot) || undefined; } catch { /* Per-tab memory still covers retries. */ }
-  key ||= crypto.randomUUID();
-  receipts.set(slot, key);
-  try { sessionStorage.setItem(slot,key); } catch { /* Storage may be disabled. */ }
-  return {key, finish: () => { receipts.delete(slot); try { sessionStorage.removeItem(slot); } catch { /* Optional storage. */ } }};
+  // Without SubtleCrypto, keep the request data only in memory for retries.
+  const bytes = await globalThis.crypto?.subtle?.digest('SHA-256', new TextEncoder().encode(payload));
+  const slot = bytes && 'vitrine:job:' + Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,'0')).join('');
+  const memoryKey = slot ?? payload;
+  let key = receipts.get(memoryKey);
+  try { if (slot) key ||= sessionStorage.getItem(slot) || undefined; } catch { /* Per-tab memory still covers retries. */ }
+  key ||= newId();
+  receipts.set(memoryKey, key);
+  try { if (slot) sessionStorage.setItem(slot,key); } catch { /* Storage may be disabled. */ }
+  return {key, finish: () => { receipts.delete(memoryKey); try { if (slot) sessionStorage.removeItem(slot); } catch { /* Optional storage. */ } }};
 }
 function AssetPicker({kind, items, value, select}: {kind:Kind; items:LibraryItem[]; value:string; select:(id:string)=>void}) {
   const candidates = items.filter(item => item.kind===kind);
@@ -27,7 +31,27 @@ function JobRow({job, reload, notify}: {job:Job;reload:()=>void;notify:(text:str
   const action = useAction();
   return <li className="job-row"><div className="job-meta"><strong>{job.title || '未命名任务'}</strong><small>任务编号 {job.id}</small>{job.error && <p className="job-error">{job.error}</p>}</div><span className={`status ${isActive(job.status) ? 'waiting' : job.status==='failed' ? 'failed' : ''}`}>{statusNames[job.status] || job.status}</span>{isActive(job.status) && <button className="text-button" onClick={() => setCancel(true)}>取消任务</button>}{cancel && <Confirm title="取消生成任务？" detail={`将请求停止「${job.title || job.id}」。`} actionLabel="确认取消" onClose={() => setCancel(false)} busy={action.busy} error={action.error} onConfirm={() => void action.run(async () => {await request(rowUrl(jobsUrl,job.id),{method:'DELETE'});setCancel(false);reload();notify('已提交取消请求。');})}/>}</li>;
 }
+type Attempt = { id: string; model: string; mode: 'mock' | 'live'; status: string; createdAt: number; duration: number | null; cost: number; errorStatus: number | null };
+function TryOnHistory() {
+  const history = useList<Attempt>(`${tryOnUrl}?view=history`);
+  if (history.error) return <Failure error={history.error} retry={history.reload}/>;
+  if (!history.items.length) return null;
+  return <section aria-label="试穿记录">
+    <div className="section-title"><div><h2>试穿记录</h2><p className="muted">最近 100 次请求，重试单独计数。实际费用以 OpenRouter 账单为准。</p></div>
+      <button className="button secondary" onClick={history.reload} disabled={history.loading}><Icon name="refresh"/>刷新</button></div>
+    <ul className="job-list">{history.items.map(item => <li key={item.id} className="job-row">
+      <div className="job-meta"><strong>{item.mode === 'mock' ? '模拟' : '云端'} · {tryOnModelName(item.model)}</strong>
+        <small>{new Date(item.createdAt).toLocaleString('zh-CN')}
+          {item.duration !== null && ` · ${(item.duration / 1000).toFixed(1)} 秒`}
+          {item.mode === 'mock' ? ' · 免费' : item.status === 'succeeded' || item.cost ? ` · 预估 $${item.cost.toFixed(4)}` : ' · 费用待核对'}</small>
+      </div><span className={`status ${item.status === 'failed' ? 'failed' : ''}`}>{item.errorStatus === 504 ? '超时' : statusNames[item.status]}</span>
+    </li>)}</ul>
+  </section>;
+}
 export function Jobs({notify}: {notify:(text:string)=>void}) {
+  return <><TryOnHistory/><StudioJobs notify={notify}/></>;
+}
+function StudioJobs({notify}: {notify:(text:string)=>void}) {
   const jobs = useList<Job>(jobsUrl);
   const {items, loading, reload} = jobs;
   useEffect(() => {

@@ -44,6 +44,7 @@
   },
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
+    "TRYON_MODE": "mock",
     "ACCESS_ISSUER": "https://late-sound-24e4.cloudflareaccess.com",
     "ACCESS_AUD": "e9b9a8c3b939a80e03a40a54a1fa02194f53fe82fa90e41a2e51574df50b6cfd",
     "ADMIN_EMAIL": "1011277958@qq.com"

@@ -32,7 +32,7 @@ export function Spark({ size = 22 }: { size?: number }) {
   </svg>;
 }
 export function Brand() {
-  return <a className="brand" href="/" aria-label="橱窗吧首页"><span lang="en">Vitrine<Spark size={13}/></span><b>橱窗吧</b></a>;
+  return <a className="brand" href="/" aria-label="衣帽间首页"><b>衣帽间</b><span lang="en">WARDROBE</span></a>;
 }
 export function Header({ studio, guest, children, onSearch }: { studio?: boolean; guest?: boolean; children?: ReactNode; onSearch?: () => void }) {
   return <header className="site-header"><div className="container header-row">
@@ -41,14 +41,21 @@ export function Header({ studio, guest, children, onSearch }: { studio?: boolean
       ? <a className="button secondary" href="/studio"><Icon name="lock" size={16}/>登录云端衣橱</a> : studio
       ? <a className="button secondary" href="/showcase">查看橱窗 <Icon name="outside" size={16}/></a>
       : <><button className="icon-button" aria-label="搜索穿搭" onClick={onSearch}><Icon name="search" size={22}/></button>
-        <a className="button primary wardrobe-link" href="/try" title="免登录，上传人物和衣服开始试穿"><Icon name="hanger" size={21}/>我的衣橱</a></>}
+        <a className="button wardrobe-link" href="/try"><Icon name="hanger" size={19}/>进入试穿</a></>}
     </div>
   </div></header>;
 }
-export function Footer({ children }: { children?: ReactNode }) {
-  return <footer className="site-footer"><div className="container footer-row">
-    <span className="colophon"><Spark size={14}/> 橱窗吧 <i lang="en">Vitrine</i></span>
-    {children}<button className="text-button" onClick={() => window.scrollTo({ top: 0 })}>回到顶部 <Icon name="up" size={15}/></button>
+export function Footer({ showcase, children }: { showcase?: boolean; children?: ReactNode }) {
+  return <footer className={showcase ? 'site-footer public-footer' : 'site-footer'}><div className="container">
+    {showcase && <div className="footer-info">
+      <div><h2>关于衣帽间</h2><p>从日常到旅行，按场景找搭配，收藏喜欢的造型，上传照片试穿新衣。</p></div>
+      <div><h2>隐私说明</h2><p>作品橱窗只展示主动发布的作品。私人衣橱里的照片和试穿记录不会自动公开。</p></div>
+      <div><h2>联系方式</h2><p>邮箱暂未公布</p></div>
+    </div>}
+    <div className="footer-row">
+      <span className="colophon">衣帽间</span>
+      {children}<button className="text-button" onClick={() => window.scrollTo({ top: 0 })}>回到顶部 <Icon name="up" size={15}/></button>
+    </div>
   </div></footer>;
 }
 export function Dialog({ title, onClose, busy = false, wide = false, onKeyDown, children }: { title: string; onClose: () => void; busy?: boolean; wide?: boolean; onKeyDown?: React.KeyboardEventHandler<HTMLDialogElement>; children: ReactNode }) {

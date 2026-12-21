@@ -11,6 +11,9 @@ export type Preset = { id: string; kind: PresetKind; name: string };
 export const libraryUrl = '/api/admin/library';
 export const jobsUrl = '/api/admin/jobs';
 export const outfitsUrl = '/api/admin/outfits';
+export const tryOnUrl = '/api/admin/tryon';
+export const tryOnModelName = (model: string) => model === 'bytedance-seed/seedream-5-5' ? 'Seedream 5.5'
+  : model === 'google/gemini-nano-banana-3' ? 'Nano Banana 3' : model;
 export const presetsUrl = '/api/admin/presets';
 export const rowUrl = (url: string, id: string) => `${url}/${encodeURIComponent(id)}`;
 export const splitTags = (value: string) => [...new Set(value.split(/[,，、\n]/).map(tag => tag.trim()).filter(Boolean))];

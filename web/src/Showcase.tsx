@@ -103,7 +103,7 @@ export function Showcase() {
     if (location.hash === '#collection') document.getElementById('collection')?.scrollIntoView();
     return () => { window.removeEventListener('popstate', back); window.removeEventListener('storage', sync); };
   }, []);
-  useEffect(() => { document.title = `${discover ? '穿搭橱窗' : views[view]} · 橱窗吧`; }, [view, discover]);
+  useEffect(() => { document.title = `衣帽间 · ${discover ? 'AI 穿搭灵感' : views[view]}`; }, [view, discover]);
 
   function navigate(next: View, nextScene = '', nextTag = '') {
     const url = new URL(location.href);
@@ -130,7 +130,7 @@ export function Showcase() {
     else navigate('search');
   }
   return <>
-    <Header onSearch={search}><nav className="public-nav" aria-label="橱窗导航">
+    <Header onSearch={search}><nav className="public-nav" aria-label="衣帽间导航">
       {(['discover', 'archive', 'saved'] as const).map(id => <button key={id} aria-current={view === id ? 'page' : undefined} onClick={() => navigate(id)}>
         {id === 'saved' && <Icon name="heart" size={16}/>}{views[id]}{id === 'saved' && bookmarks.length > 0 && <sup>{bookmarks.length}</sup>}
       </button>)}
@@ -145,7 +145,7 @@ export function Showcase() {
         <div className="collection-tools">
           {discover ? <h2 id="collection-title">穿搭灵感 <span lang="en">Inspiration</span></h2> : <h1 id="collection-title">{views[view]}</h1>}
           {discover && <div role="group" aria-label="按场景筛选" className="scene-tabs">{['', ...scenes].map(value => <button key={value} aria-pressed={scene === value} onClick={() => navigate(view, value, tag)}>{value || '全部'}</button>)}</div>}
-          {pool.length > 0 && <button className="filter-toggle" aria-expanded={filters} aria-controls="extra-filters" onClick={() => setFilters(!filters)}><Icon name="filter" size={17}/>筛选{(tag || (!discover && scene)) && <span/>}</button>}
+          {pool.length > 0 && <button className="filter-toggle" aria-expanded={filters} aria-controls="extra-filters" onClick={() => setFilters(!filters)}><Icon name="filter" size={17}/>更多筛选{(tag || (!discover && scene)) && <span/>}</button>}
         </div>
         {view === 'search' && <div className="search-field"><Icon name="search" size={21}/><input id="look-search" aria-label="搜索名称、场景或标签" type="search" placeholder="搜索名称、场景或标签" autoFocus value={query} onChange={e => setQuery(e.target.value)}/></div>}
         {view === 'saved' && <p className="muted">{temporary ? '浏览器未开放本地存储，收藏仅在本次浏览中保留。' : '收藏保存在当前浏览器中。'}</p>}
@@ -172,7 +172,7 @@ export function Showcase() {
         </article>)}</div>
       </section>
     </main>
-    <Footer><button className="text-button" aria-label="封面摄影" onClick={() => setCredits(true)}><Icon name="camera" size={16}/> 摄影与素材</button></Footer>
+    <Footer showcase><button className="text-button" onClick={() => setCredits(true)}><Icon name="camera" size={16}/> 摄影与素材</button></Footer>
     {credits && <Credits close={() => setCredits(false)}/>}
     {slide && <Lightbox {...slide} close={() => setSlide(null)} select={index => setSlide({...slide, index})}
       saved={saved.includes(slide.items[slide.index].id)} toggle={() => toggle(slide.items[slide.index].id)}/>}
